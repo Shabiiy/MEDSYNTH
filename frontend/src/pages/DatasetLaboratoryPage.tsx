@@ -60,7 +60,9 @@ export const DatasetLaboratoryPage: React.FC = () => {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
+  const [isSeeding, setIsSeeding] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const zipInputRef = useRef<HTMLInputElement>(null);
 
   // Preprocessing state
   const [prepSelectedCols, setPrepSelectedCols] = useState<string[]>([]);
@@ -160,6 +162,37 @@ export const DatasetLaboratoryPage: React.FC = () => {
       // Auto inspect newly uploaded dataset
       setSelectedDatasetId(result.data.id);
       setSubView('inspect');
+    }
+  };
+
+  const handleSeedSample = async (modality: 'tabular' | 'imaging') => {
+    setIsSeeding(true);
+    setUploadError(null);
+    setUploadSuccess(null);
+    const res = await api.seedSampleDataset(modality);
+    setIsSeeding(false);
+    if (res.error) {
+      setUploadError(res.error);
+    } else if (res.data) {
+      setUploadSuccess(`Loaded sample ${modality} cohort: '${res.data.name}' (${res.data.row_count} records)`);
+      loadDatasets(1);
+      setPage(1);
+    }
+  };
+
+  const handleImagingZipUpload = async (file: File) => {
+    setIsUploading(true);
+    setUploadError(null);
+    setUploadSuccess(null);
+    const res = await api.uploadImagingDataset(file, customName);
+    setIsUploading(false);
+    if (res.error) {
+      setUploadError(res.error);
+    } else if (res.data) {
+      setUploadSuccess(`Ingested imaging cohort '${res.data.name}' (${res.data.row_count} radiographs)`);
+      setCustomName('');
+      loadDatasets(1);
+      setPage(1);
     }
   };
 
@@ -373,6 +406,51 @@ export const DatasetLaboratoryPage: React.FC = () => {
                 </div>
               )}
             </form>
+
+            {/* Quick Sample Datasets & X-Ray ZIP Upload */}
+            <div className="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-[11px] text-slate-500">
+                Quick-load benchmark datasets or upload a <span className="font-mono">.zip</span> of chest X-rays:
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isSeeding}
+                  onClick={() => handleSeedSample('tabular')}
+                  className="px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-semibold transition-colors"
+                >
+                  Load Sample Clinical EHR (300 rows)
+                </button>
+                <button
+                  type="button"
+                  disabled={isSeeding}
+                  onClick={() => handleSeedSample('imaging')}
+                  className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-semibold transition-colors"
+                >
+                  Load Sample Chest X-Ray Cohort (36 imgs)
+                </button>
+                <input
+                  ref={zipInputRef}
+                  type="file"
+                  accept=".zip"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files?.[0]) {
+                      handleImagingZipUpload(e.target.files[0]);
+                      e.target.value = '';
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={isUploading}
+                  onClick={() => zipInputRef.current?.click()}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors"
+                >
+                  Upload X-Ray ZIP
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Dataset Library Table (Section B) */}
@@ -418,7 +496,11 @@ export const DatasetLaboratoryPage: React.FC = () => {
                           <div className="text-[10px] text-slate-400 font-mono">{ds.id}</div>
                         </td>
                         <td className="py-3 px-3">
-                          {ds.is_derived ? (
+                          {ds.modality === 'imaging' ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                              <Layers className="w-3 h-3" /> Chest X-Ray
+                            </span>
+                          ) : ds.is_derived ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
                               <Sparkles className="w-3 h-3" /> Preprocessed
                             </span>

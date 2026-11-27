@@ -7,6 +7,15 @@ import type {
   DatasetPreviewResponse,
   PreprocessingRequest,
   PreprocessingResult,
+  RuntimeInfoResponse,
+  TrainingStartRequest,
+  TrainingJobResponse,
+  ModelResponse,
+  GenerateCohortRequest,
+  GeneratedCohortResponse,
+  GeneratedCohortPreviewResponse,
+  EvaluationResponse,
+  ReportResponse,
 } from '../types/api';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
@@ -246,6 +255,151 @@ export class ApiClient {
       const message = err instanceof Error ? err.message : 'Network error during preprocessing';
       return { data: null, error: message };
     }
+  }
+
+  private async requestJson<T>(
+    path: string,
+    init?: RequestInit
+  ): Promise<{ data: T | null; error: string | null }> {
+    try {
+      const response = await fetch(`${this.baseUrl}${path}`, {
+        headers: {
+          Accept: 'application/json',
+          ...(init?.body && !(init.body instanceof FormData)
+            ? { 'Content-Type': 'application/json' }
+            : {}),
+          ...init?.headers,
+        },
+        ...init,
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        return {
+          data: null,
+          error: json.message || json.detail || `HTTP ${response.status}: Request failed`,
+        };
+      }
+      return { data: json as T, error: null };
+    } catch (err: unknown) {
+      return {
+        data: null,
+        error: err instanceof Error ? err.message : 'Network error',
+      };
+    }
+  }
+
+  async seedSampleDataset(
+    modality: 'tabular' | 'imaging' = 'tabular'
+  ): Promise<{ data: DatasetSummary | null; error: string | null }> {
+    return this.requestJson<DatasetSummary>(
+      `/api/datasets/seed-sample?modality=${modality}`,
+      { method: 'POST' }
+    );
+  }
+
+  async uploadImagingDataset(
+    file: File,
+    name?: string
+  ): Promise<{ data: DatasetSummary | null; error: string | null }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (name && name.trim()) formData.append('name', name.trim());
+    return this.requestJson<DatasetSummary>('/api/datasets/upload-imaging', {
+      method: 'POST',
+      body: formData,
+    });
+  }
+
+  async getRuntimeInfo() {
+    return this.requestJson<RuntimeInfoResponse>('/api/training/runtime');
+  }
+
+  async startTraining(request: TrainingStartRequest) {
+    return this.requestJson<TrainingJobResponse>('/api/training/start', {
+      method: 'POST',
+      body: JSON.stringify(request),
+    });
+  }
+
+  async listTrainingJobs() {
+    return this.requestJson<TrainingJobResponse[]>('/api/training/jobs');
+  }
+
+  async getTrainingJob(jobId: string) {
+    return this.requestJson<TrainingJobResponse>(
+      `/api/training/jobs/${encodeURIComponent(jobId)}`
+    );
+  }
+
+  async stopTrainingJob(jobId: string) {
+    return this.requestJson<TrainingJobResponse>(
+      `/api/training/jobs/${encodeURIComponent(jobId)}/stop`,
+      { method: 'POST' }
+    );
+  }
+
+  async listModels() {
+    return this.requestJson<ModelResponse[]>('/api/models');
+  }
+
+  async generateCohort(request: GenerateCohortRequest) {
+    return this.requestJson<GeneratedCohortResponse>('/api/generate', {
+      method: 'POST',
+      body: JSON.stringify(request),
+    });
+  }
+
+  async listGeneratedCohorts() {
+    return this.requestJson<GeneratedCohortResponse[]>('/api/generated');
+  }
+
+  async previewGeneratedCohort(cohortId: string, limit = 25) {
+    return this.requestJson<GeneratedCohortPreviewResponse>(
+      `/api/generated/${encodeURIComponent(cohortId)}/preview?limit=${limit}`
+    );
+  }
+
+  async deleteGeneratedCohort(cohortId: string) {
+    return this.requestJson<{ deleted: boolean; cohort_id: string }>(
+      `/api/generated/${encodeURIComponent(cohortId)}`,
+      { method: 'DELETE' }
+    );
+  }
+
+  getCohortDownloadUrl(cohortId: string): string {
+    return `${this.baseUrl}/api/generated/${encodeURIComponent(cohortId)}/download`;
+  }
+
+  async runEvaluation(cohortId: string, targetColumn?: string) {
+    return this.requestJson<EvaluationResponse>('/api/evaluations/run', {
+      method: 'POST',
+      body: JSON.stringify({
+        cohort_id: cohortId,
+        target_column: targetColumn || null,
+      }),
+    });
+  }
+
+  async listEvaluations() {
+    return this.requestJson<EvaluationResponse[]>('/api/evaluations');
+  }
+
+  async generateReport(evaluationId: string, title?: string) {
+    return this.requestJson<ReportResponse>('/api/reports/generate', {
+      method: 'POST',
+      body: JSON.stringify({
+        evaluation_id: evaluationId,
+        title: title || null,
+      }),
+    });
+  }
+
+  async listReports() {
+    return this.requestJson<ReportResponse[]>('/api/reports');
+  }
+
+  getReportDownloadUrl(reportId: string): string {
+    return `${this.baseUrl}/api/reports/${encodeURIComponent(reportId)}/download`;
   }
 }
 

@@ -20,6 +20,7 @@ class DatasetSummary(BaseModel):
     row_count: int
     column_count: int
     status: str
+    modality: str = "tabular"
     is_derived: bool
     parent_dataset_id: Optional[str] = None
     created_at: str

@@ -27,6 +27,8 @@ backend/storage/generated/*
 !backend/storage/generated/.gitkeep
 backend/storage/models/*
 !backend/storage/models/.gitkeep
+backend/storage/reports/*
+!backend/storage/reports/.gitkeep
 
 # IDEs & System
 .vscode/

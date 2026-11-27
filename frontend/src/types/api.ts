@@ -51,6 +51,7 @@ export interface DatasetSummary {
   row_count: number;
   column_count: number;
   status: string;
+  modality?: 'tabular' | 'imaging' | string;
   is_derived: boolean;
   parent_dataset_id?: string | null;
   created_at: string;
@@ -151,4 +152,140 @@ export interface PreprocessingResult {
   dropped_columns: number;
   created_at: string;
   artifact_path: string;
+}
+
+export interface RuntimeInfoResponse {
+  torch_version: string;
+  cuda_available: boolean;
+  device: string;
+  device_name: string;
+  cpu_count: number;
+}
+
+export interface TrainingStartRequest {
+  dataset_id: string;
+  model_name?: string;
+  model_type: 'medgan' | 'xray_dcgan';
+  epochs: number;
+  batch_size: number;
+  latent_dim: number;
+  learning_rate: number;
+  dp_enabled: boolean;
+  target_epsilon: number;
+  delta: number;
+  max_grad_norm: number;
+}
+
+export interface EpochLossPoint {
+  epoch: number;
+  ae_loss: number | null;
+  g_loss: number;
+  d_loss: number;
+  epsilon: number | null;
+}
+
+export interface TrainingJobResponse {
+  id: string;
+  title: string;
+  model_id: string;
+  dataset_id: string;
+  model_type: string;
+  status: 'pending' | 'running' | 'completed' | 'failed' | 'stopped';
+  current_epoch: number;
+  total_epochs: number;
+  progress: number;
+  loss_history: EpochLossPoint[];
+  device: string;
+  error_message?: string | null;
+  created_at: string;
+  completed_at?: string | null;
+}
+
+export interface ModelResponse {
+  id: string;
+  name: string;
+  model_type: string;
+  modality: string;
+  dataset_id: string;
+  status: string;
+  hyperparameters: Record<string, any>;
+  privacy_config: Record<string, any>;
+  metrics: Record<string, any>;
+  checkpoint_path?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GenerateCohortRequest {
+  model_id: string;
+  name?: string;
+  sample_count: number;
+  condition_label?: string | null;
+}
+
+export interface GeneratedCohortResponse {
+  id: string;
+  name: string;
+  model_id: string;
+  source_dataset_id: string;
+  modality: string;
+  sample_count: number;
+  file_size_bytes: number;
+  generation_params: Record<string, any>;
+  created_at: string;
+}
+
+export interface GeneratedCohortPreviewResponse {
+  cohort_id: string;
+  modality: string;
+  columns: string[];
+  rows: Record<string, any>[];
+  images: { filename: string; label: string; url: string }[];
+  total_samples: number;
+}
+
+export interface KSColumnResult {
+  column: string;
+  ks_statistic: number;
+  p_value: number;
+  passed: boolean;
+  real_mean: number;
+  synthetic_mean: number;
+  real_std: number;
+  synthetic_std: number;
+}
+
+export interface PrivacyAuditMetrics {
+  dp_enabled: boolean;
+  achieved_epsilon?: number | null;
+  target_epsilon?: number | null;
+  delta?: number | null;
+  mean_dcr: number;
+  min_dcr: number;
+  nndr_mean: number;
+  exact_match_count: number;
+  reidentification_risk_pct: number;
+  compliance_status: string;
+}
+
+export interface EvaluationResponse {
+  id: string;
+  cohort_id: string;
+  source_dataset_id: string;
+  model_id: string;
+  modality: string;
+  statistical_metrics: Record<string, any>;
+  utility_metrics: Record<string, any>;
+  privacy_metrics: PrivacyAuditMetrics;
+  overall_score: number;
+  created_at: string;
+}
+
+export interface ReportResponse {
+  id: string;
+  title: string;
+  evaluation_id: string;
+  cohort_id: string;
+  markdown_content?: string | null;
+  created_at: string;
 }

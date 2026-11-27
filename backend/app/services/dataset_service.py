@@ -196,6 +196,7 @@ class DatasetService:
             row_count=created["row_count"],
             column_count=created["column_count"],
             status=created["status"],
+            modality=created.get("modality", "tabular"),
             is_derived=created["is_derived"],
             parent_dataset_id=created["parent_dataset_id"],
             created_at=created["created_at"],
@@ -218,6 +219,7 @@ class DatasetService:
                 row_count=item["row_count"],
                 column_count=item["column_count"],
                 status=item["status"],
+                modality=item.get("modality", "tabular"),
                 is_derived=item["is_derived"],
                 parent_dataset_id=item["parent_dataset_id"],
                 created_at=item["created_at"],
@@ -250,8 +252,6 @@ class DatasetService:
                 detail=f"Dataset file '{record['filename']}' is missing from local storage."
             )
 
-        profile = inspection_service.profile_csv(storage_path)
-
         summary = DatasetSummary(
             id=record["id"],
             name=record["name"],
@@ -260,11 +260,38 @@ class DatasetService:
             row_count=record["row_count"],
             column_count=record["column_count"],
             status=record["status"],
+            modality=record.get("modality", "tabular"),
             is_derived=record["is_derived"],
             parent_dataset_id=record["parent_dataset_id"],
             created_at=record["created_at"],
             updated_at=record["updated_at"]
         )
+
+        if record.get("modality") == "imaging":
+            from backend.app.schemas.dataset import DatasetProfile
+            manifest = json.loads(storage_path.read_text(encoding="utf-8"))
+            img_cols = [
+                DatasetColumnInfo(name="filename", inferred_type="text", missing_count=0, missing_percentage=0.0, unique_count=len(manifest.get("images", []))),
+                DatasetColumnInfo(name="label", inferred_type="categorical", missing_count=0, missing_percentage=0.0, unique_count=len(manifest.get("classes", []))),
+                DatasetColumnInfo(name="resolution", inferred_type="categorical", missing_count=0, missing_percentage=0.0, unique_count=1, sample_values=["64x64 grayscale"]),
+            ]
+            profile = DatasetProfile(
+                row_count=len(manifest.get("images", [])),
+                column_count=3,
+                duplicate_rows=0,
+                duplicate_percentage=0.0,
+                total_missing_cells=0,
+                overall_missing_percentage=0.0,
+                columns=img_cols,
+            )
+            return DatasetDetailResponse(
+                dataset=summary,
+                columns=img_cols,
+                profile=profile,
+                preprocessing_config=None,
+            )
+
+        profile = inspection_service.profile_csv(storage_path)
 
         return DatasetDetailResponse(
             dataset=summary,
@@ -293,6 +320,28 @@ class DatasetService:
 
         offset = max(0, offset)
         limit = min(max(1, limit), self.settings.MAX_PREVIEW_ROWS)
+
+        if record.get("modality") == "imaging":
+            manifest = json.loads(storage_path.read_text(encoding="utf-8"))
+            imgs = manifest.get("images", [])
+            slice_imgs = imgs[offset : offset + limit]
+            rows = [
+                {
+                    "filename": item["filename"],
+                    "label": item.get("label", "Normal"),
+                    "resolution": "64x64 grayscale",
+                }
+                for item in slice_imgs
+            ]
+            return DatasetPreviewResponse(
+                dataset_id=dataset_id,
+                columns=["filename", "label", "resolution"],
+                column_types={"filename": "text", "label": "categorical", "resolution": "categorical"},
+                rows=rows,
+                total_rows=len(imgs),
+                offset=offset,
+                limit=limit,
+            )
 
         try:
             df = pd.read_csv(storage_path, low_memory=False)

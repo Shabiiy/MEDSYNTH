@@ -40,7 +40,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         )}
       </div>
       <p className="text-xs text-slate-500">{subtitle}</p>
-      {emptyNotice && (
+      {emptyNotice && (value === 0 || value === '0') && (
         <div className="mt-3 pt-2.5 border-t border-dashed border-slate-200 flex items-center gap-1.5 text-[11px] text-slate-400">
           <span className="inline-block w-1.5 h-1.5 rounded-full bg-slate-300"></span>
           <span>{emptyNotice}</span>

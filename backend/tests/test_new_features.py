@@ -28,21 +28,18 @@ def _profile_csv_from_string(tmp_path: Path, csv_content: str, filename: str = "
 # ---------------------------------------------------------------------------
 
 def test_identifier_column_detection():
-    """_detect_identifier_columns should catch name- and value-based identifiers."""
+    """_detect_identifier_columns should catch name- and string-value-based identifiers without flagging small numeric features."""
     df = pd.DataFrame({
         "patient_id": ["P001", "P002", "P003"],   # name-based: ends with _id
         "record_code": [101, 102, 103],            # name-based: ends with _code
-        "age": [25, 30, 35],                       # not an identifier
-        "serial": [1, 2, 3],                       # value-based: all unique (3 rows, 3 unique)
+        "age": [25, 30, 35],                       # numeric feature: not flagged despite unique values
+        "serial": ["S001", "S002", "S003"],        # value-based: all unique string values
     })
     ids = _detect_identifier_columns(df)
     assert "patient_id" in ids
     assert "record_code" in ids
     assert "serial" in ids
-    # age is not all-unique (values are unique here, but name doesn't match and...)
-    # Actually age here IS all unique too. Let's just verify the known name-based ones.
-    assert "patient_id" in ids
-    assert "record_code" in ids
+    assert "age" not in ids
 
 
 def test_identifier_detection_exact_names():

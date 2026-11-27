@@ -14,6 +14,8 @@ class DatasetRepository:
 
     def create(self, record: Dict[str, Any]) -> Dict[str, Any]:
         """Insert a new dataset record."""
+        record_to_insert = dict(record)
+        record_to_insert.setdefault("modality", "tabular")
         conn = get_db_connection(self.db_path)
         try:
             with conn:
@@ -21,19 +23,19 @@ class DatasetRepository:
                     """
                     INSERT INTO datasets (
                         id, name, filename, storage_path, file_size_bytes,
-                        row_count, column_count, columns_json, status,
+                        row_count, column_count, columns_json, status, modality,
                         is_derived, parent_dataset_id, preprocessing_config,
                         artifact_path, created_at, updated_at
                     ) VALUES (
                         :id, :name, :filename, :storage_path, :file_size_bytes,
-                        :row_count, :column_count, :columns_json, :status,
+                        :row_count, :column_count, :columns_json, :status, :modality,
                         :is_derived, :parent_dataset_id, :preprocessing_config,
                         :artifact_path, :created_at, :updated_at
                     )
                     """,
-                    record
+                    record_to_insert
                 )
-            return self.get_by_id(record["id"])  # type: ignore
+            return self.get_by_id(record_to_insert["id"])  # type: ignore
         finally:
             conn.close()
 
@@ -73,6 +75,24 @@ class DatasetRepository:
         try:
             cursor = conn.execute("SELECT COUNT(*) FROM datasets")
             return cursor.fetchone()[0]
+        finally:
+            conn.close()
+
+    def count_by_modality(self) -> Dict[str, int]:
+        """Count datasets grouped by modality."""
+        conn = get_db_connection(self.db_path)
+        try:
+            rows = conn.execute(
+                "SELECT modality, COUNT(*) as cnt FROM datasets GROUP BY modality"
+            ).fetchall()
+            counts = {"tabular_records": 0, "medical_imaging": 0}
+            for row in rows:
+                mod = row["modality"]
+                if mod == "imaging":
+                    counts["medical_imaging"] += int(row["cnt"])
+                else:
+                    counts["tabular_records"] += int(row["cnt"])
+            return counts
         finally:
             conn.close()
 

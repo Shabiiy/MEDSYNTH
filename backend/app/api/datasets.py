@@ -10,8 +10,38 @@ from backend.app.schemas.dataset import (
 )
 from backend.app.services.dataset_service import dataset_service
 from backend.app.services.preprocessing_service import preprocessing_service
+from backend.app.services.sample_dataset_service import sample_dataset_service
 
 router = APIRouter(prefix="/datasets", tags=["Dataset Laboratory"])
+
+
+@router.post(
+    "/seed-sample",
+    response_model=DatasetSummary,
+    status_code=status.HTTP_201_CREATED,
+    summary="Load Built-in Sample Clinical Dataset",
+    description="Generates and registers a sample clinical EHR CSV or Chest X-ray benchmark dataset."
+)
+async def seed_sample_dataset(
+    modality: str = Query(default="tabular", description="'tabular' or 'imaging'")
+) -> DatasetSummary:
+    if modality == "imaging":
+        return sample_dataset_service.seed_sample_imaging_dataset()
+    return sample_dataset_service.seed_sample_tabular_dataset()
+
+
+@router.post(
+    "/upload-imaging",
+    response_model=DatasetSummary,
+    status_code=status.HTTP_201_CREATED,
+    summary="Upload Chest X-Ray ZIP Archive",
+    description="Accepts a .zip archive of PNG/JPG chest radiographs, resizes to 64x64 grayscale, and registers the imaging cohort."
+)
+async def upload_imaging_dataset(
+    file: UploadFile = File(..., description="ZIP archive of chest X-ray images"),
+    name: Optional[str] = Form(default=None, description="Optional custom name for imaging cohort"),
+) -> DatasetSummary:
+    return await sample_dataset_service.upload_imaging_zip(file, custom_name=name)
 
 
 @router.post(

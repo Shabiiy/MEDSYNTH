@@ -12,6 +12,7 @@ from backend.app.main import app
 from backend.app.config import get_settings
 from backend.app.db.database import init_db
 from backend.app.services.dataset_repository import dataset_repository
+from backend.app.services.pipeline_repository import pipeline_repository
 
 
 @pytest.fixture(autouse=True)
@@ -22,6 +23,7 @@ def isolated_test_storage(monkeypatch, tmp_path):
     test_db_path = tmp_path / "test_medsynth.db"
     init_db(test_db_path)
     monkeypatch.setattr(dataset_repository, "db_path", test_db_path)
+    monkeypatch.setattr(pipeline_repository, "db_path", test_db_path)
     yield tmp_path
 
 

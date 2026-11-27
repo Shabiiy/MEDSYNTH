@@ -121,13 +121,40 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 </p>
               </div>
               <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
-                0 Active
+                {summary?.active_training_jobs ?? 0} Active
               </span>
             </div>
 
             {summary?.recent_jobs && summary.recent_jobs.length > 0 ? (
               <div className="divide-y divide-slate-100">
-                {/* Dynamically rendered jobs if any exist */}
+                {summary.recent_jobs.map((job) => (
+                  <div
+                    key={job.id}
+                    onClick={() => onNavigate('model-training')}
+                    className="py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50 px-2 rounded-lg"
+                  >
+                    <div>
+                      <div className="text-xs font-semibold text-slate-800">{job.title}</div>
+                      <div className="text-[11px] font-mono text-slate-400">
+                        {job.job_type} • {new Date(job.created_at).toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono text-slate-600">{job.progress}%</span>
+                      <span
+                        className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${
+                          job.status === 'completed'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : job.status === 'running'
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            : 'bg-slate-100 text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        {job.status}
+                      </span>
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : (
               <EmptyState

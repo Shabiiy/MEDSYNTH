@@ -44,6 +44,30 @@ class Settings(BaseSettings):
         return path
 
     @property
+    def imaging_dir(self) -> Path:
+        path = self.STORAGE_DIR / "datasets" / "imaging"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    @property
+    def models_dir(self) -> Path:
+        path = self.STORAGE_DIR / "models"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    @property
+    def generated_dir(self) -> Path:
+        path = self.STORAGE_DIR / "generated"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    @property
+    def reports_dir(self) -> Path:
+        path = self.STORAGE_DIR / "reports"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    @property
     def database_path(self) -> Path:
         self.STORAGE_DIR.mkdir(parents=True, exist_ok=True)
         return self.STORAGE_DIR / "medsynth.db"
