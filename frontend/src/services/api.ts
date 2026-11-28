@@ -289,7 +289,7 @@ export class ApiClient {
   }
 
   async seedSampleDataset(
-    modality: 'tabular' | 'imaging' = 'tabular'
+    modality: 'tabular' | 'breast_cancer' | 'imaging' = 'tabular'
   ): Promise<{ data: DatasetSummary | null; error: string | null }> {
     return this.requestJson<DatasetSummary>(
       `/api/datasets/seed-sample?modality=${modality}`,

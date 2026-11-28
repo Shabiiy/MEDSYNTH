@@ -20,13 +20,15 @@ router = APIRouter(prefix="/datasets", tags=["Dataset Laboratory"])
     response_model=DatasetSummary,
     status_code=status.HTTP_201_CREATED,
     summary="Load Built-in Sample Clinical Dataset",
-    description="Generates and registers a sample clinical EHR CSV or Chest X-ray benchmark dataset."
+    description="Generates and registers a sample clinical EHR CSV, real Breast Cancer Wisconsin CSV, or Chest X-ray benchmark dataset."
 )
 async def seed_sample_dataset(
-    modality: str = Query(default="tabular", description="'tabular' or 'imaging'")
+    modality: str = Query(default="tabular", description="'tabular', 'breast_cancer', or 'imaging'")
 ) -> DatasetSummary:
     if modality == "imaging":
         return sample_dataset_service.seed_sample_imaging_dataset()
+    if modality == "breast_cancer":
+        return sample_dataset_service.seed_sample_breast_cancer_dataset()
     return sample_dataset_service.seed_sample_tabular_dataset()
 
 

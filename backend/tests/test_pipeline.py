@@ -55,6 +55,14 @@ def test_tabular_end_to_end_medgan_dp_evaluation_and_report():
     assert ev.modality == "tabular"
     assert len(ev.statistical_metrics["ks_tests"]) > 0
     assert ev.utility_metrics["available"] is True
+    assert ev.utility_metrics["leakage_check"]["train_test_overlap"] == 0
+    assert ev.utility_metrics["leakage_check"]["test_unseen_during_training"] is True
+    assert "regimes" in ev.utility_metrics
+    for rk in ("trtr", "tstr", "augmented"):
+        reg = ev.utility_metrics["regimes"][rk]
+        assert "train" in reg and "validation" in reg and "test" in reg
+        assert "precision" in reg["test"] and "recall" in reg["test"] and "confusion_matrix" in reg["test"]
+        assert len(reg["models"]) >= 2
     assert ev.privacy_metrics.dp_enabled is True
     assert ev.privacy_metrics.mean_dcr >= 0.0
 
@@ -67,9 +75,9 @@ def test_tabular_end_to_end_medgan_dp_evaluation_and_report():
 
 
 def test_imaging_end_to_end_xray_dcgan_ssim_fid():
-    """Full imaging vertical slice: sample X-rays -> Conditional DCGAN -> synthesis -> SSIM & FID."""
-    ds = sample_dataset_service.seed_sample_imaging_dataset(count_per_class=4)
-    assert ds.row_count == 12
+    """Full imaging vertical slice: sample X-rays -> Conditional DCGAN -> synthesis -> SSIM, FID & CNN utility."""
+    ds = sample_dataset_service.seed_sample_imaging_dataset(count_per_class=8)
+    assert ds.row_count == 24
     assert ds.modality == "imaging"
 
     job = training_service.start_training(
@@ -105,6 +113,8 @@ def test_imaging_end_to_end_xray_dcgan_ssim_fid():
     assert ev.modality == "imaging"
     assert "ssim_mean" in ev.statistical_metrics
     assert "fid_score" in ev.statistical_metrics
+    assert ev.utility_metrics["available"] is True
+    assert ev.utility_metrics["leakage_check"]["train_test_overlap"] == 0
 
 
 @pytest.mark.anyio
@@ -116,9 +126,13 @@ async def test_pipeline_http_endpoints(async_client):
 
     seed = await async_client.post("/api/datasets/seed-sample?modality=tabular")
     assert seed.status_code == 201
-    assert seed.json()["row_count"] == 300
+    assert seed.json()["row_count"] == 400
+
+    seed_bc = await async_client.post("/api/datasets/seed-sample?modality=breast_cancer")
+    assert seed_bc.status_code == 201
+    assert seed_bc.json()["row_count"] == 569
 
     dash = await async_client.get("/api/dashboard/summary")
     assert dash.status_code == 200
-    assert dash.json()["total_datasets"] == 1
-    assert dash.json()["dataset_breakdown"]["tabular_records"] == 1
+    assert dash.json()["total_datasets"] == 2
+    assert dash.json()["dataset_breakdown"]["tabular_records"] == 2

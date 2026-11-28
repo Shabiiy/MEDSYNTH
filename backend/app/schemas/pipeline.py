@@ -14,12 +14,13 @@ class TrainingStartRequest(BaseModel):
     dataset_id: str
     model_name: Optional[str] = None
     model_type: Literal["medgan", "xray_dcgan"] = "medgan"
-    epochs: int = Field(default=40, ge=5, le=300)
+    target_column: Optional[str] = None
+    epochs: int = Field(default=60, ge=5, le=300)
     batch_size: int = Field(default=32, ge=4, le=256)
     latent_dim: int = Field(default=64, ge=8, le=256)
-    learning_rate: float = Field(default=2e-4, gt=1e-6, le=0.1)
+    learning_rate: float = Field(default=3e-4, gt=1e-6, le=0.1)
     dp_enabled: bool = True
-    target_epsilon: float = Field(default=1.5, gt=0.05, le=50.0)
+    target_epsilon: float = Field(default=3.0, gt=0.05, le=50.0)
     delta: float = Field(default=1e-5, gt=0.0, lt=1.0)
     max_grad_norm: float = Field(default=1.0, gt=0.05, le=10.0)
 
@@ -29,6 +30,7 @@ class EpochLossPoint(BaseModel):
     ae_loss: Optional[float] = None
     g_loss: float
     d_loss: float
+    val_loss: Optional[float] = None
     epsilon: Optional[float] = None
 
 
@@ -110,8 +112,11 @@ class KSColumnResult(BaseModel):
 
 class ClassifierBenchmark(BaseModel):
     accuracy: float
+    precision: float = 0.0
+    recall: float = 0.0
     f1_score: float
     roc_auc: Optional[float] = None
+    confusion_matrix: List[List[int]] = Field(default_factory=list)
 
 
 class TSTRMetrics(BaseModel):

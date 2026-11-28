@@ -166,6 +166,7 @@ export interface TrainingStartRequest {
   dataset_id: string;
   model_name?: string;
   model_type: 'medgan' | 'xray_dcgan';
+  target_column?: string;
   epochs: number;
   batch_size: number;
   latent_dim: number;
@@ -181,6 +182,7 @@ export interface EpochLossPoint {
   ae_loss: number | null;
   g_loss: number;
   d_loss: number;
+  val_loss?: number | null;
   epsilon: number | null;
 }
 
@@ -268,6 +270,60 @@ export interface PrivacyAuditMetrics {
   compliance_status: string;
 }
 
+export interface ClassifierSplitMetrics {
+  accuracy: number;
+  precision: number;
+  recall: number;
+  f1_score: number;
+  roc_auc?: number | null;
+  confusion_matrix: number[][];
+}
+
+export interface ModelEvaluationSplits {
+  train: ClassifierSplitMetrics;
+  validation: ClassifierSplitMetrics;
+  test: ClassifierSplitMetrics;
+}
+
+export interface RegimeEvaluation {
+  selected_model: string;
+  train: ClassifierSplitMetrics;
+  validation: ClassifierSplitMetrics;
+  test: ClassifierSplitMetrics;
+  models: Record<string, ModelEvaluationSplits>;
+}
+
+export interface LeakageCheckSummary {
+  train_rows?: number;
+  val_rows?: number;
+  test_rows?: number;
+  train_images?: number;
+  val_images?: number;
+  test_images?: number;
+  synthetic_rows?: number;
+  synthetic_images?: number;
+  train_test_overlap: number;
+  test_unseen_during_training: boolean;
+}
+
+export interface UtilityMetricsSummary {
+  available: boolean;
+  reason?: string;
+  target_column?: string;
+  class_labels?: string[];
+  classifier_name?: string;
+  trtr?: ClassifierSplitMetrics;
+  tstr?: ClassifierSplitMetrics;
+  augmented?: ClassifierSplitMetrics;
+  regimes?: {
+    trtr: RegimeEvaluation;
+    tstr: RegimeEvaluation;
+    augmented: RegimeEvaluation;
+  };
+  utility_retention_pct?: number;
+  leakage_check?: LeakageCheckSummary;
+}
+
 export interface EvaluationResponse {
   id: string;
   cohort_id: string;
@@ -275,7 +331,7 @@ export interface EvaluationResponse {
   model_id: string;
   modality: string;
   statistical_metrics: Record<string, any>;
-  utility_metrics: Record<string, any>;
+  utility_metrics: UtilityMetricsSummary;
   privacy_metrics: PrivacyAuditMetrics;
   overall_score: number;
   created_at: string;

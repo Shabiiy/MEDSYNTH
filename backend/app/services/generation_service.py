@@ -3,16 +3,17 @@ import shutil
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 from fastapi import HTTPException, status
 from PIL import Image
 import torch
+import torch.nn.functional as F
 
 from backend.app.config import get_settings
 from backend.app.ml.medgan import MedGANAutoencoder, MedGANGenerator, TabularTransform
-from backend.app.ml.xray_gan import XRAY_CLASSES, XRayGenerator
+from backend.app.ml.xray_gan import LegacyXRayGenerator, XRAY_CLASSES, XRayGenerator
 from backend.app.schemas.pipeline import (
     GenerateCohortRequest,
     GeneratedCohortPreviewResponse,
@@ -62,19 +63,40 @@ class GenerationService:
             transform = TabularTransform.from_state_dict(ckpt["transform"])
             latent_dim = int(ckpt["latent_dim"])
             hidden_dim = int(ckpt["hidden_dim"])
-            ae = MedGANAutoencoder(transform.input_dim, hidden_dim=hidden_dim)
-            gen = MedGANGenerator(latent_dim=latent_dim, hidden_dim=hidden_dim)
+            num_classes = int(ckpt.get("num_classes", 0))
+            class_probs = ckpt.get("class_probs", [])
+
+            ae = MedGANAutoencoder(
+                transform.input_dim, hidden_dim=hidden_dim, num_classes=num_classes
+            )
+            gen = MedGANGenerator(
+                latent_dim=latent_dim, hidden_dim=hidden_dim, num_classes=num_classes
+            )
             ae.load_state_dict(ckpt["ae_state"])
             gen.load_state_dict(ckpt["gen_state"])
             ae.eval()
             gen.eval()
 
+            y_indices: Optional[np.ndarray] = None
             with torch.no_grad():
                 z = torch.randn(request.sample_count, latent_dim)
-                synth_tensor = ae.decoder(gen(z)).numpy()
+                if num_classes >= 2:
+                    probs = (
+                        np.array(class_probs, dtype=np.float64)
+                        if len(class_probs) == num_classes
+                        else np.ones(num_classes) / num_classes
+                    )
+                    probs = probs / probs.sum()
+                    y_indices = np.random.default_rng(42).choice(
+                        num_classes, size=request.sample_count, p=probs
+                    )
+                    y_t = torch.from_numpy(y_indices).long()
+                    y_oh = F.one_hot(y_t, num_classes=num_classes).float()
+                    synth_tensor = ae.decode(gen(z, y_oh), y_oh).numpy()
+                else:
+                    synth_tensor = ae.decode(gen(z)).numpy()
 
-            synth_df = transform.inverse_transform(synth_tensor)
-            # Assign non-identifying synthetic cohort IDs
+            synth_df = transform.inverse_transform(synth_tensor, y_indices=y_indices)
             synth_df.insert(0, "synthetic_id", [f"SYN_{i + 1:05d}" for i in range(len(synth_df))])
             out_csv = cohort_dir / "synthetic_cohort.csv"
             synth_df.to_csv(out_csv, index=False)
@@ -84,7 +106,10 @@ class GenerationService:
         else:
             latent_dim = int(ckpt["latent_dim"])
             classes = ckpt.get("classes", XRAY_CLASSES)
-            gen = XRayGenerator(latent_dim=latent_dim, num_classes=len(classes))
+            if ckpt.get("arch") == "pixelshuffle_v2":
+                gen: Any = XRayGenerator(latent_dim=latent_dim, num_classes=len(classes))
+            else:
+                gen = LegacyXRayGenerator(latent_dim=latent_dim, num_classes=len(classes))
             gen.load_state_dict(ckpt["gen_state"])
             gen.eval()
 
@@ -221,7 +246,6 @@ class GenerationService:
                 )
             return storage_path
 
-        # Bundle imaging folder into a downloadable ZIP archive
         zip_path = storage_path.parent / f"{cohort_id}_radiographs.zip"
         if not zip_path.exists():
             shutil.make_archive(

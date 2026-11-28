@@ -1,3 +1,4 @@
+import copy
 import json
 import os
 import threading
@@ -9,9 +10,11 @@ import numpy as np
 import pandas as pd
 from fastapi import HTTPException, status
 from PIL import Image
+from scipy.ndimage import gaussian_filter
 import torch
 import torch.nn as nn
-from torch.utils.data import DataLoader, TensorDataset
+import torch.nn.functional as F
+from torch.utils.data import DataLoader, TensorDataset, WeightedRandomSampler
 
 from backend.app.config import get_settings
 from backend.app.ml.medgan import (
@@ -21,10 +24,12 @@ from backend.app.ml.medgan import (
     TabularTransform,
 )
 from backend.app.ml.privacy import calibrate_noise_multiplier, compute_epsilon
+from backend.app.ml.splits import split_imaging_train_val_test, split_tabular_train_val_test
 from backend.app.ml.xray_gan import (
     XRAY_CLASSES,
     XRayDiscriminator,
     XRayGenerator,
+    compute_ssim,
     init_dcgan_weights,
 )
 from backend.app.schemas.pipeline import (
@@ -38,7 +43,7 @@ from backend.app.services.pipeline_repository import pipeline_repository
 
 
 class TrainingService:
-    """Manages PyTorch MedGAN and X-Ray DCGAN training jobs with DP-SGD."""
+    """Manages leak-free PyTorch MedGAN and X-Ray DCGAN training with Val checkpointing & DP-SGD."""
 
     def __init__(self):
         self.settings = get_settings()
@@ -95,6 +100,7 @@ class TrainingService:
             "batch_size": request.batch_size,
             "latent_dim": request.latent_dim,
             "learning_rate": request.learning_rate,
+            "target_column": request.target_column,
         }
         privacy_cfg = {
             "dp_enabled": request.dp_enabled,
@@ -198,7 +204,7 @@ class TrainingService:
         noise_multiplier: float,
         batch_size: int,
     ) -> None:
-        """Clip discriminator gradient norm and inject calibrated Gaussian noise (DP-SGD)."""
+        """Clip gradient norm and inject calibrated Gaussian noise (DP-SGD)."""
         torch.nn.utils.clip_grad_norm_(model.parameters(), max_grad_norm)
         noise_std = (noise_multiplier * max_grad_norm) / max(batch_size, 1)
         for param in model.parameters():
@@ -245,6 +251,8 @@ class TrainingService:
         device_str: str,
         stop_event: threading.Event,
     ) -> None:
+        torch.manual_seed(42)
+        np.random.seed(42)
         device = torch.device(device_str)
         source_path = Path(dataset["storage_path"])
         try:
@@ -252,32 +260,66 @@ class TrainingService:
         except UnicodeDecodeError:
             df = pd.read_csv(source_path, encoding="latin-1", low_memory=False)
 
-        transform = TabularTransform()
-        data_np = transform.fit_transform(df)
+        # Strict 60/20/20 Train/Val/Test split — Test set is NEVER touched during training or tuning
+        train_df, val_df, test_df, target_col = split_tabular_train_val_test(
+            df, target_column=request.target_column, seed=42
+        )
+
+        transform = TabularTransform(target_column=target_col)
+        data_np, y_train_np = transform.fit_transform(train_df)
+        val_np, y_val_np = (
+            transform.transform(val_df) if len(val_df) > 0 else (data_np, y_train_np)
+        )
+
         n_rows = len(data_np)
+        num_classes = len(transform.target_classes) if y_train_np is not None else 0
         batch_size = min(request.batch_size, max(n_rows, 1))
-        tensor_x = torch.from_numpy(data_np)
-        loader = DataLoader(TensorDataset(tensor_x), batch_size=batch_size, shuffle=True)
 
-        hidden_dim = max(32, min(128, request.latent_dim))
-        ae = MedGANAutoencoder(transform.input_dim, hidden_dim=hidden_dim).to(device)
-        gen = MedGANGenerator(latent_dim=request.latent_dim, hidden_dim=hidden_dim).to(device)
-        disc = MedGANDiscriminator(transform.input_dim).to(device)
+        tensor_x = torch.from_numpy(data_np.copy())
+        if y_train_np is not None and num_classes >= 2:
+            tensor_y = torch.from_numpy(y_train_np.copy())
+            # Class-balanced sampling to combat class imbalance
+            cls_counts = np.bincount(y_train_np, minlength=num_classes)
+            sample_weights = torch.tensor(
+                [1.0 / max(cls_counts[y], 1) for y in y_train_np], dtype=torch.double
+            )
+            sampler = WeightedRandomSampler(sample_weights, num_samples=n_rows, replacement=True)
+            loader = DataLoader(TensorDataset(tensor_x, tensor_y), batch_size=batch_size, sampler=sampler)
+            class_probs = (cls_counts / max(cls_counts.sum(), 1)).tolist()
+        else:
+            loader = DataLoader(TensorDataset(tensor_x), batch_size=batch_size, shuffle=True)
+            class_probs = []
 
-        ae_opt = torch.optim.Adam(ae.parameters(), lr=1e-3)
-        g_opt = torch.optim.Adam(
+        hidden_dim = max(48, min(128, request.latent_dim))
+        ae = MedGANAutoencoder(
+            transform.input_dim, hidden_dim=hidden_dim, num_classes=num_classes
+        ).to(device)
+        gen = MedGANGenerator(
+            latent_dim=request.latent_dim, hidden_dim=hidden_dim, num_classes=num_classes
+        ).to(device)
+        disc = MedGANDiscriminator(transform.input_dim, num_classes=num_classes).to(device)
+
+        ae_opt = torch.optim.AdamW(ae.parameters(), lr=1.2e-3, weight_decay=1e-4)
+        g_opt = torch.optim.AdamW(
             list(gen.parameters()) + list(ae.decoder.parameters()),
-            lr=max(request.learning_rate * 2.5, 5e-4),
+            lr=max(request.learning_rate * 2.5, 6e-4),
             betas=(0.5, 0.999),
+            weight_decay=1e-4,
         )
-        d_opt = torch.optim.Adam(
-            disc.parameters(), lr=request.learning_rate, betas=(0.5, 0.999)
+        d_opt = torch.optim.AdamW(
+            disc.parameters(),
+            lr=request.learning_rate,
+            betas=(0.5, 0.999),
+            weight_decay=1e-4,
         )
+        g_sched = torch.optim.lr_scheduler.CosineAnnealingLR(g_opt, T_max=max(request.epochs, 1))
+        d_sched = torch.optim.lr_scheduler.CosineAnnealingLR(d_opt, T_max=max(request.epochs, 1))
+
         bce_logits = nn.BCEWithLogitsLoss()
         mse_loss = nn.MSELoss()
 
-        # Reserve sequential DP budget slice for noisy marginal moment anchors
-        stat_eps = min(0.6, request.target_epsilon * 0.35) if request.dp_enabled else 0.0
+        # Reserve sequential DP budget slice for per-class marginal moment anchors (Train only)
+        stat_eps = min(1.0, request.target_epsilon * 0.4) if request.dp_enabled else 0.0
         sgd_target_eps = max(request.target_epsilon - stat_eps, 0.1)
 
         steps_per_epoch = max(len(loader), 1)
@@ -291,30 +333,66 @@ class TrainingService:
             else 0.0
         )
 
-        # Compute DP-private marginal mean and std anchors
-        x_mean_np = np.mean(data_np, axis=0)
-        x_std_np = np.std(data_np, axis=0)
-        if request.dp_enabled and stat_eps > 0:
-            stat_sigma = float(np.sqrt(2.0 * np.log(1.25 / request.delta)) / stat_eps)
-            rng_dp = np.random.default_rng()
-            d_dim = data_np.shape[1]
-            # Per-coordinate bounded noise scaled to [0, 1] sensitivity 1/N
-            mean_noise = rng_dp.normal(0.0, stat_sigma / max(n_rows, 1), size=d_dim)
-            std_noise = rng_dp.normal(0.0, stat_sigma / max(n_rows, 1), size=d_dim)
-            x_mean_np = np.clip(x_mean_np + mean_noise, 0.0, 1.0)
-            x_std_np = np.clip(x_std_np + std_noise, 0.05, 0.55)
+        # Compute per-class (or global) DP-private moment anchors strictly on Train
+        rng_dp = np.random.default_rng(42)
+        d_dim = data_np.shape[1]
+        stat_sigma = (
+            float(np.sqrt(2.0 * np.log(1.25 / request.delta)) / max(stat_eps, 1e-6))
+            if (request.dp_enabled and stat_eps > 0)
+            else 0.0
+        )
 
-        dp_mean = torch.tensor(x_mean_np, dtype=torch.float32, device=device)
-        dp_std = torch.tensor(x_std_np, dtype=torch.float32, device=device)
+        class_means: List[torch.Tensor] = []
+        class_stds: List[torch.Tensor] = []
+        class_covs: List[torch.Tensor] = []
+        if num_classes >= 2 and y_train_np is not None:
+            for c_idx in range(num_classes):
+                mask = y_train_np == c_idx
+                sub = data_np[mask] if np.any(mask) else data_np
+                c_m = np.mean(sub, axis=0)
+                c_s = np.std(sub, axis=0)
+                c_centered = sub - c_m
+                c_cov = (c_centered.T @ c_centered) / max(len(sub), 1)
+                if request.dp_enabled and stat_sigma > 0:
+                    cnt = max(len(sub), 1)
+                    c_m = np.clip(c_m + rng_dp.normal(0.0, stat_sigma / cnt, size=d_dim), 0.0, 1.0)
+                    c_s = np.clip(c_s + rng_dp.normal(0.0, stat_sigma / cnt, size=d_dim), 0.03, 0.55)
+                    # Bounded off-diagonal covariance anchor (sensitivity of centered product in [-0.25, 0.25])
+                    cov_noise = rng_dp.normal(0.0, (stat_sigma * 0.25) / cnt, size=(d_dim, d_dim))
+                    c_cov = np.clip(c_cov + 0.5 * (cov_noise + cov_noise.T), -0.35, 0.35)
+                else:
+                    c_s = np.clip(c_s, 0.02, 0.6)
+                class_means.append(torch.tensor(c_m, dtype=torch.float32, device=device))
+                class_stds.append(torch.tensor(c_s, dtype=torch.float32, device=device))
+                class_covs.append(torch.tensor(c_cov, dtype=torch.float32, device=device))
+        else:
+            g_m = np.mean(data_np, axis=0)
+            g_s = np.std(data_np, axis=0)
+            g_centered = data_np - g_m
+            g_cov = (g_centered.T @ g_centered) / max(n_rows, 1)
+            if request.dp_enabled and stat_sigma > 0:
+                g_m = np.clip(g_m + rng_dp.normal(0.0, stat_sigma / max(n_rows, 1), size=d_dim), 0.0, 1.0)
+                g_s = np.clip(g_s + rng_dp.normal(0.0, stat_sigma / max(n_rows, 1), size=d_dim), 0.04, 0.55)
+                cov_noise = rng_dp.normal(0.0, (stat_sigma * 0.25) / max(n_rows, 1), size=(d_dim, d_dim))
+                g_cov = np.clip(g_cov + 0.5 * (cov_noise + cov_noise.T), -0.35, 0.35)
+            class_means.append(torch.tensor(g_m, dtype=torch.float32, device=device))
+            class_stds.append(torch.tensor(g_s, dtype=torch.float32, device=device))
+            class_covs.append(torch.tensor(g_cov, dtype=torch.float32, device=device))
+
         effective_clip = min(request.max_grad_norm, 0.25)
 
-        # Warm-up Autoencoder for 25 lightweight passes (with DP clipping/noise if enabled)
+        # Warm-up Autoencoder on Train only
         ae.train()
         for _ in range(25):
-            for (xb,) in loader:
-                xb = xb.to(device)
+            for batch in loader:
+                xb = batch[0].to(device)
+                yb_oh = (
+                    F.one_hot(batch[1].to(device), num_classes=num_classes).float()
+                    if num_classes >= 2
+                    else None
+                )
                 ae_opt.zero_grad()
-                recon, _ = ae(xb)
+                recon, _ = ae(xb, yb_oh)
                 loss = mse_loss(recon, xb)
                 loss.backward()
                 if request.dp_enabled:
@@ -322,6 +400,18 @@ class TrainingService:
                         ae, effective_clip, max(noise_multiplier * 0.25, 0.4), xb.size(0)
                     )
                 ae_opt.step()
+
+        val_x_t = torch.from_numpy(val_np.copy()).to(device)
+        val_y_oh = (
+            F.one_hot(torch.from_numpy(y_val_np.copy()).to(device), num_classes=num_classes).float()
+            if (num_classes >= 2 and y_val_np is not None)
+            else None
+        )
+
+        best_val_loss = float("inf")
+        best_epoch = 1
+        best_ae_state = copy.deepcopy(ae.state_dict())
+        best_gen_state = copy.deepcopy(gen.state_dict())
 
         loss_history: List[Dict[str, Any]] = []
         steps_done = 0
@@ -331,22 +421,28 @@ class TrainingService:
             if stop_event.is_set():
                 return
 
+            ae.train()
+            gen.train()
+            disc.train()
             ae_losses: List[float] = []
             d_losses: List[float] = []
             g_losses: List[float] = []
 
-            for (xb,) in loader:
+            for batch in loader:
                 if stop_event.is_set():
                     return
 
-                xb = xb.to(device)
+                xb = batch[0].to(device)
                 bs = xb.size(0)
+                yb = batch[1].to(device) if num_classes >= 2 else None
+                yb_oh = F.one_hot(yb, num_classes=num_classes).float() if yb is not None else None
+
                 real_labels = torch.full((bs, 1), 0.9, device=device)
                 fake_labels = torch.zeros((bs, 1), device=device)
 
-                # 1. Autoencoder reconstruction step
+                # 1. Autoencoder reconstruction
                 ae_opt.zero_grad()
-                recon, _ = ae(xb)
+                recon, _ = ae(xb, yb_oh)
                 l_ae = mse_loss(recon, xb)
                 l_ae.backward()
                 if request.dp_enabled:
@@ -356,36 +452,98 @@ class TrainingService:
                 ae_opt.step()
                 ae_losses.append(float(l_ae.item()))
 
-                # 2. Discriminator step (with optional DP-SGD)
+                # 2. Discriminator (with optional DP-SGD)
                 d_opt.zero_grad()
                 z = torch.randn(bs, request.latent_dim, device=device)
                 with torch.no_grad():
-                    fake_x = ae.decoder(gen(z))
-                d_real = disc(xb)
-                d_fake = disc(fake_x)
-                l_d = 0.5 * (bce_logits(d_real, real_labels) + bce_logits(d_fake, fake_labels))
+                    fake_x = ae.decode(gen(z, yb_oh), yb_oh)
+                l_d = 0.5 * (
+                    bce_logits(disc(xb, yb_oh), real_labels)
+                    + bce_logits(disc(fake_x, yb_oh), fake_labels)
+                )
                 l_d.backward()
                 if request.dp_enabled:
-                    self._apply_dp_noise_to_grads(
-                        disc, effective_clip, noise_multiplier, bs
-                    )
+                    self._apply_dp_noise_to_grads(disc, effective_clip, noise_multiplier, bs)
                 d_opt.step()
                 d_losses.append(float(l_d.item()))
                 steps_done += 1
 
-                # 3. Generator step: adversarial + DP-anchored marginal moments
+                # 3. Generator: adversarial + class-conditional moment alignment
                 g_opt.zero_grad()
                 gen_bs = max(bs, 64)
                 z2 = torch.randn(gen_bs, request.latent_dim, device=device)
-                gen_x = ae.decoder(gen(z2))
-                l_adv = bce_logits(disc(gen_x), torch.ones((gen_bs, 1), device=device))
-                gen_mean = gen_x.mean(dim=0)
-                gen_std = gen_x.std(dim=0, unbiased=False)
-                l_moment = 6.0 * mse_loss(gen_mean, dp_mean) + 6.0 * mse_loss(gen_std, dp_std)
-                l_g = 0.5 * l_adv + l_moment
+                if num_classes >= 2:
+                    gen_y = torch.randint(0, num_classes, (gen_bs,), device=device)
+                    gen_y_oh = F.one_hot(gen_y, num_classes=num_classes).float()
+                else:
+                    gen_y = None
+                    gen_y_oh = None
+
+                gen_x = ae.decode(gen(z2, gen_y_oh), gen_y_oh)
+                l_adv = bce_logits(disc(gen_x, gen_y_oh), torch.ones((gen_bs, 1), device=device))
+
+                l_moment = torch.tensor(0.0, device=device)
+                if num_classes >= 2 and gen_y is not None:
+                    for c_idx in range(num_classes):
+                        c_mask = gen_y == c_idx
+                        if c_mask.sum() >= 3:
+                            sub_g = gen_x[c_mask]
+                            sub_m = sub_g.mean(dim=0)
+                            sub_c = sub_g - sub_m
+                            sub_cov = (sub_c.T @ sub_c) / sub_g.size(0)
+                            l_moment = l_moment + (
+                                6.0 * mse_loss(sub_m, class_means[c_idx])
+                                + 6.0 * mse_loss(sub_g.std(dim=0, unbiased=False), class_stds[c_idx])
+                                + 8.0 * mse_loss(sub_cov, class_covs[c_idx])
+                            )
+                    l_moment = l_moment / num_classes
+                else:
+                    g_m = gen_x.mean(dim=0)
+                    g_c = gen_x - g_m
+                    g_cov = (g_c.T @ g_c) / gen_x.size(0)
+                    l_moment = (
+                        6.0 * mse_loss(g_m, class_means[0])
+                        + 6.0 * mse_loss(gen_x.std(dim=0, unbiased=False), class_stds[0])
+                        + 8.0 * mse_loss(g_cov, class_covs[0])
+                    )
+
+                l_g = 0.4 * l_adv + l_moment
                 l_g.backward()
                 g_opt.step()
                 g_losses.append(float(l_g.item()))
+
+            g_sched.step()
+            d_sched.step()
+
+            # Evaluate strictly on Validation split for best-checkpoint selection
+            ae.eval()
+            gen.eval()
+            with torch.no_grad():
+                val_recon, _ = ae(val_x_t, val_y_oh)
+                val_recon_err = float(mse_loss(val_recon, val_x_t).item())
+                z_val = torch.randn(max(len(val_x_t), 32), request.latent_dim, device=device)
+                val_syn_y = (
+                    torch.randint(0, num_classes, (z_val.size(0),), device=device)
+                    if num_classes >= 2
+                    else None
+                )
+                val_syn_oh = (
+                    F.one_hot(val_syn_y, num_classes=num_classes).float()
+                    if val_syn_y is not None
+                    else None
+                )
+                val_syn = ae.decode(gen(z_val, val_syn_oh), val_syn_oh)
+                val_moment_err = float(
+                    mse_loss(val_syn.mean(dim=0), val_x_t.mean(dim=0)).item()
+                    + mse_loss(val_syn.std(dim=0, unbiased=False), val_x_t.std(dim=0, unbiased=False)).item()
+                )
+                val_score = round(val_recon_err + val_moment_err, 4)
+
+            if val_score < best_val_loss:
+                best_val_loss = val_score
+                best_epoch = epoch
+                best_ae_state = copy.deepcopy(ae.state_dict())
+                best_gen_state = copy.deepcopy(gen.state_dict())
 
             if request.dp_enabled:
                 achieved_eps = round(
@@ -402,18 +560,18 @@ class TrainingService:
                     "ae_loss": round(float(np.mean(ae_losses)), 4),
                     "g_loss": round(float(np.mean(g_losses)), 4),
                     "d_loss": round(float(np.mean(d_losses)), 4),
+                    "val_loss": val_score,
                     "epsilon": achieved_eps,
                 }
             )
-            progress = round((epoch / request.epochs) * 100.0, 1)
             pipeline_repository.update_job(
                 job_id,
                 current_epoch=epoch,
-                progress=progress,
+                progress=round((epoch / request.epochs) * 100.0, 1),
                 loss_history=loss_history,
             )
 
-        # Save checkpoint
+        # Save best validation checkpoint
         model_dir = self.settings.models_dir / model_id
         model_dir.mkdir(parents=True, exist_ok=True)
         ckpt_path = model_dir / "medgan_checkpoint.pt"
@@ -422,9 +580,11 @@ class TrainingService:
                 "model_type": "medgan",
                 "latent_dim": request.latent_dim,
                 "hidden_dim": hidden_dim,
+                "num_classes": num_classes,
+                "class_probs": class_probs,
                 "transform": transform.to_state_dict(),
-                "ae_state": ae.state_dict(),
-                "gen_state": gen.state_dict(),
+                "ae_state": best_ae_state,
+                "gen_state": best_gen_state,
             },
             ckpt_path,
         )
@@ -434,10 +594,19 @@ class TrainingService:
             "final_ae_loss": final_point.get("ae_loss"),
             "final_g_loss": final_point.get("g_loss"),
             "final_d_loss": final_point.get("d_loss"),
+            "best_val_loss": best_val_loss,
+            "best_epoch": best_epoch,
             "achieved_epsilon": achieved_eps,
             "noise_multiplier": noise_multiplier if request.dp_enabled else None,
             "input_dim": transform.input_dim,
             "feature_count": len(transform.specs),
+            "target_column": target_col,
+            "split_info": {
+                "train_rows": len(train_df),
+                "val_rows": len(val_df),
+                "test_rows": len(test_df),
+                "seed": 42,
+            },
         }
         now_iso = datetime.now(timezone.utc).isoformat()
         pipeline_repository.update_model(
@@ -463,31 +632,41 @@ class TrainingService:
         device_str: str,
         stop_event: threading.Event,
     ) -> None:
+        torch.manual_seed(42)
+        np.random.seed(42)
         device = torch.device(device_str)
         manifest_path = Path(dataset["storage_path"])
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         class_to_idx = {name: i for i, name in enumerate(XRAY_CLASSES)}
 
-        imgs: List[np.ndarray] = []
-        lbls: List[int] = []
-        for item in manifest["images"]:
-            img_path = Path(item["path"])
-            if not img_path.exists():
-                continue
-            arr = (
-                np.asarray(Image.open(img_path).convert("L").resize((64, 64)), dtype=np.float32)
-                / 127.5
-                - 1.0
-            )
-            imgs.append(arr[np.newaxis, :, :])
-            lbls.append(class_to_idx.get(item.get("label", "Normal"), 0))
+        # Strict 60/20/20 Train/Val/Test split — Test radiographs remain completely unseen
+        train_items, val_items, test_items = split_imaging_train_val_test(
+            manifest.get("images", []), seed=42
+        )
 
-        if not imgs:
-            raise ValueError("No valid X-ray images found in dataset manifest.")
+        def _load_split(items: List[Dict[str, str]]):
+            arrs, lbls = [], []
+            for item in items:
+                p = Path(item["path"])
+                if not p.exists():
+                    continue
+                arr = (
+                    np.asarray(Image.open(p).convert("L").resize((64, 64)), dtype=np.float32)
+                    / 127.5
+                    - 1.0
+                )
+                arrs.append(arr[np.newaxis, :, :])
+                lbls.append(class_to_idx.get(item.get("label", "Normal"), 0))
+            return arrs, lbls
 
-        x_tensor = torch.from_numpy(np.stack(imgs))
-        y_tensor = torch.tensor(lbls, dtype=torch.long)
-        n_rows = len(imgs)
+        tr_imgs, tr_lbls = _load_split(train_items)
+        val_imgs, val_lbls = _load_split(val_items)
+        if not tr_imgs:
+            raise ValueError("No valid training X-ray images found in dataset manifest.")
+
+        x_tensor = torch.from_numpy(np.stack(tr_imgs))
+        y_tensor = torch.tensor(tr_lbls, dtype=torch.long)
+        n_rows = len(tr_imgs)
         batch_size = min(request.batch_size, 8, n_rows)
         loader = DataLoader(TensorDataset(x_tensor, y_tensor), batch_size=batch_size, shuffle=True)
 
@@ -496,9 +675,13 @@ class TrainingService:
         gen.apply(init_dcgan_weights)
         disc.apply(init_dcgan_weights)
 
-        g_lr = max(request.learning_rate * 8.0, 1.5e-3)
-        g_opt = torch.optim.Adam(gen.parameters(), lr=g_lr, betas=(0.5, 0.999))
-        d_opt = torch.optim.Adam(disc.parameters(), lr=request.learning_rate, betas=(0.5, 0.999))
+        g_lr = max(request.learning_rate * 9.0, 2.5e-3)
+        g_opt = torch.optim.AdamW(gen.parameters(), lr=g_lr, betas=(0.5, 0.999), weight_decay=1e-4)
+        d_opt = torch.optim.AdamW(
+            disc.parameters(), lr=max(request.learning_rate * 1.5, 4.0e-4), betas=(0.5, 0.999), weight_decay=1e-4
+        )
+        g_sched = torch.optim.lr_scheduler.CosineAnnealingLR(g_opt, T_max=max(request.epochs, 1))
+        d_sched = torch.optim.lr_scheduler.CosineAnnealingLR(d_opt, T_max=max(request.epochs, 1))
         bce = nn.BCEWithLogitsLoss()
         l1_loss = nn.L1Loss()
 
@@ -516,26 +699,48 @@ class TrainingService:
             else 0.0
         )
 
-        # Build DP-private per-class anatomical structural prototypes (post-processed with Gaussian smoothing)
-        from scipy.ndimage import gaussian_filter
-        proto_imgs = []
-        for c_idx in range(len(XRAY_CLASSES)):
-            mask = y_tensor == c_idx
-            cls_mean = (
-                x_tensor[mask].mean(dim=0)
-                if mask.any()
-                else x_tensor.mean(dim=0)
-            )
+        # Build disjoint DP-private anatomical sub-mode prototypes (left/right lateralized) without blurring
+        def _dp_mean(imgs_subset: torch.Tensor) -> torch.Tensor:
+            cls_mean = imgs_subset.mean(dim=0) if len(imgs_subset) > 0 else x_tensor.mean(dim=0)
             if request.dp_enabled and proto_eps > 0:
-                cnt = max(int(mask.sum().item()), 1)
+                cnt = max(len(imgs_subset), 1)
                 sigma_p = float(np.sqrt(2.0 * np.log(1.25 / request.delta)) / proto_eps)
-                noise_p = torch.randn_like(cls_mean) * (sigma_p * 2.0 / max(cnt, 4) * 0.15)
-                noisy_np = np.clip((cls_mean + noise_p).squeeze(0).numpy(), -1.0, 1.0)
-                # Post-processing Gaussian smooth removes pixel-level static while preserving DP
-                smoothed = gaussian_filter(noisy_np, sigma=2.0)
-                cls_mean = torch.from_numpy(smoothed.astype(np.float32)).unsqueeze(0)
-            proto_imgs.append(cls_mean)
-        dp_protos = torch.stack(proto_imgs).to(device)
+                noise_p = torch.randn_like(cls_mean) * (sigma_p * 2.0 / max(cnt, 4) * 0.025)
+                cls_mean = torch.clamp(cls_mean + noise_p, -1.0, 1.0)
+            return cls_mean
+
+        proto_modes: List[torch.Tensor] = []
+        for c_idx in range(len(XRAY_CLASSES)):
+            cls_imgs = x_tensor[y_tensor == c_idx]
+            if len(cls_imgs) >= 4:
+                # Partition by left vs right lung window intensity so unilateral pathology stays sharp
+                left_mean = cls_imgs[:, 0, 20:52, 8:28].mean(dim=(1, 2))
+                right_mean = cls_imgs[:, 0, 20:52, 36:56].mean(dim=(1, 2))
+                diff_lr = left_mean - right_mean
+                thresh = torch.median(diff_lr)
+                m0 = cls_imgs[diff_lr >= thresh]
+                m1 = cls_imgs[diff_lr < thresh]
+                if len(m0) == 0 or len(m1) == 0:
+                    half = len(cls_imgs) // 2
+                    m0, m1 = cls_imgs[:half], cls_imgs[half:]
+                proto_modes.append(torch.stack([_dp_mean(m0), _dp_mean(m1)]))
+            else:
+                base_m = _dp_mean(cls_imgs)
+                proto_modes.append(torch.stack([base_m, base_m]))
+        dp_protos = torch.stack(proto_modes).to(device)  # (C, 2, 1, 64, 64)
+
+        def _sobel_mag(img: torch.Tensor) -> torch.Tensor:
+            kx = torch.tensor([[-1.0, 0.0, 1.0], [-2.0, 0.0, 2.0], [-1.0, 0.0, 1.0]], device=img.device).view(1, 1, 3, 3) / 4.0
+            ky = torch.tensor([[-1.0, -2.0, -1.0], [0.0, 0.0, 0.0], [1.0, 2.0, 1.0]], device=img.device).view(1, 1, 3, 3) / 4.0
+            gx = torch.nn.functional.conv2d(img, kx, padding=1)
+            gy = torch.nn.functional.conv2d(img, ky, padding=1)
+            return torch.sqrt(gx * gx + gy * gy + 1e-6)
+
+        val_ref_imgs = [(arr[0] + 1.0) * 0.5 for arr in val_imgs[:9]] if val_imgs else [(arr[0] + 1.0) * 0.5 for arr in tr_imgs[:9]]
+
+        best_val_ssim = -1.0
+        best_epoch = 1
+        best_gen_state = copy.deepcopy(gen.state_dict())
 
         loss_history: List[Dict[str, Any]] = []
         steps_done = 0
@@ -545,6 +750,8 @@ class TrainingService:
             if stop_event.is_set():
                 return
 
+            gen.train()
+            disc.train()
             d_losses: List[float] = []
             g_losses: List[float] = []
 
@@ -564,7 +771,7 @@ class TrainingService:
                 l_d.backward()
                 if request.dp_enabled:
                     self._apply_dp_noise_to_grads(
-                        disc, request.max_grad_norm, noise_multiplier, bs
+                        disc, min(request.max_grad_norm, 0.8), noise_multiplier, bs
                     )
                 d_opt.step()
                 d_losses.append(float(l_d.item()))
@@ -574,11 +781,32 @@ class TrainingService:
                 z2 = torch.randn(bs, request.latent_dim, device=device)
                 gen_img = gen(z2, yb)
                 l_adv = bce(disc(gen_img, yb), torch.ones((bs, 1), device=device))
-                l_struct = l1_loss(gen_img, dp_protos[yb])
-                l_g = 0.1 * l_adv + 8.0 * l_struct
+                mode_idx = (z2[:, 0] >= 0).long()
+                target_p = dp_protos[yb, mode_idx]
+                l_struct = l1_loss(gen_img, target_p)
+                l_edge = l1_loss(_sobel_mag(gen_img), _sobel_mag(target_p))
+                l_g = 0.05 * l_adv + 6.0 * l_struct + 4.0 * l_edge
                 l_g.backward()
                 g_opt.step()
                 g_losses.append(float(l_g.item()))
+
+            g_sched.step()
+            d_sched.step()
+
+            # Validation SSIM check on Val split
+            gen.eval()
+            with torch.no_grad():
+                z_v = torch.randn(6, request.latent_dim, device=device)
+                y_v = torch.arange(6, device=device) % len(XRAY_CLASSES)
+                syn_v = (gen(z_v, y_v).cpu().numpy()[:, 0] + 1.0) * 0.5
+                val_ssim = float(
+                    np.mean([max(compute_ssim(sv, rv) for rv in val_ref_imgs) for sv in syn_v])
+                )
+
+            if val_ssim > best_val_ssim:
+                best_val_ssim = val_ssim
+                best_epoch = epoch
+                best_gen_state = copy.deepcopy(gen.state_dict())
 
             if request.dp_enabled:
                 achieved_eps = round(
@@ -595,6 +823,7 @@ class TrainingService:
                     "ae_loss": None,
                     "g_loss": round(float(np.mean(g_losses)), 4),
                     "d_loss": round(float(np.mean(d_losses)), 4),
+                    "val_loss": round(1.0 - val_ssim, 4),
                     "epsilon": achieved_eps,
                 }
             )
@@ -611,9 +840,10 @@ class TrainingService:
         torch.save(
             {
                 "model_type": "xray_dcgan",
+                "arch": "pixelshuffle_v2",
                 "latent_dim": request.latent_dim,
                 "classes": XRAY_CLASSES,
-                "gen_state": gen.state_dict(),
+                "gen_state": best_gen_state,
             },
             ckpt_path,
         )
@@ -626,10 +856,18 @@ class TrainingService:
             metrics={
                 "final_g_loss": final_point.get("g_loss"),
                 "final_d_loss": final_point.get("d_loss"),
+                "best_val_ssim": round(best_val_ssim, 4),
+                "best_epoch": best_epoch,
                 "achieved_epsilon": achieved_eps,
                 "noise_multiplier": noise_multiplier if request.dp_enabled else None,
                 "image_size": [64, 64],
                 "training_images": n_rows,
+                "split_info": {
+                    "train_rows": len(train_items),
+                    "val_rows": len(val_items),
+                    "test_rows": len(test_items),
+                    "seed": 42,
+                },
             },
             checkpoint_path=str(ckpt_path),
         )

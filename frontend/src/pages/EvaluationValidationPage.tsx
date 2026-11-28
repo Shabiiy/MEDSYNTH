@@ -6,14 +6,19 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
+  ShieldCheck,
 } from 'lucide-react';
 import { api } from '../services/api';
 import type {
+  ClassifierSplitMetrics,
   EvaluationResponse,
   GeneratedCohortResponse,
   KSColumnResult,
+  ModelEvaluationSplits,
 } from '../types/api';
 import { EmptyState } from '../components/EmptyState';
+
+type RegimeKey = 'trtr' | 'tstr' | 'augmented';
 
 export const EvaluationValidationPage: React.FC = () => {
   const [cohorts, setCohorts] = useState<GeneratedCohortResponse[]>([]);
@@ -21,6 +26,7 @@ export const EvaluationValidationPage: React.FC = () => {
   const [selectedCohortId, setSelectedCohortId] = useState<string>('');
   const [targetColumn, setTargetColumn] = useState<string>('');
   const [activeEval, setActiveEval] = useState<EvaluationResponse | null>(null);
+  const [activeRegime, setActiveRegime] = useState<RegimeKey>('tstr');
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -193,7 +199,9 @@ export const EvaluationValidationPage: React.FC = () => {
                   <div className="text-2xl font-bold font-mono text-slate-900 mt-1">
                     {stat?.ssim_mean ?? 0}
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">± {stat?.ssim_std ?? 0} (Target &gt; 0.82)</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    ± {stat?.ssim_std ?? 0} • {stat?.images_evaluated ?? 0} imgs
+                  </div>
                 </div>
                 <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
                   <div className="text-[11px] font-semibold uppercase text-slate-500">FID Score</div>
@@ -203,57 +211,290 @@ export const EvaluationValidationPage: React.FC = () => {
                   <div className="text-[11px] text-slate-500 mt-0.5">Lower is closer to real radiographs</div>
                 </div>
                 <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
-                  <div className="text-[11px] font-semibold uppercase text-slate-500">Images Evaluated</div>
-                  <div className="text-2xl font-bold font-mono text-slate-900 mt-1">
-                    {stat?.images_evaluated ?? 0}
+                  <div className="text-[11px] font-semibold uppercase text-slate-500">Imaging TSTR Utility</div>
+                  <div className="text-2xl font-bold font-mono text-emerald-700 mt-1">
+                    {util?.available && util?.tstr ? `${(util.tstr.accuracy * 100).toFixed(1)}%` : 'N/A'}
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">64x64 Grayscale Chest X-Rays</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {util?.available ? util.classifier_name : util?.reason ?? '64x64 Chest X-Ray Classification'}
+                  </div>
                 </div>
               </>
             )}
           </div>
 
-          {/* TSTR Benchmark Table */}
-          {activeEval.modality === 'tabular' && util?.available && (
-            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-              <h3 className="text-sm font-bold text-slate-900 mb-1">
-                Clinical Utility Benchmark: TSTR vs. TRTR ({util.classifier_name} on &lsquo;{util.target_column}&rsquo;)
-              </h3>
-              <p className="text-xs text-slate-500 mb-3">
-                Directly evaluates whether diagnostic AI trained solely on synthetic records generalizes to held-out real patients.
-              </p>
+          {/* Data Leakage & Split Integrity Card */}
+          {util?.available && util.leakage_check && (
+            <div className="bg-emerald-50/70 rounded-xl border border-emerald-200 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-emerald-900 font-semibold">
+                <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+                <span>
+                  Zero-Leakage Evaluation Verified — Test Set Unseen During Training &amp; Validation Selection
+                </span>
+              </div>
+              <div className="font-mono text-[11px] text-emerald-800 flex flex-wrap gap-3">
+                <span>
+                  Train: {util.leakage_check.train_rows ?? util.leakage_check.train_images ?? 0}
+                </span>
+                <span>
+                  Val: {util.leakage_check.val_rows ?? util.leakage_check.val_images ?? 0}
+                </span>
+                <span>
+                  Test: {util.leakage_check.test_rows ?? util.leakage_check.test_images ?? 0}
+                </span>
+                <span>
+                  Overlap: {util.leakage_check.train_test_overlap}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Clinical Utility Summary Table (Both Tabular & Imaging) */}
+          {util?.available && util.trtr && util.tstr && util.augmented && (
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-5">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 mb-1">
+                  Clinical Utility Benchmark: Held-Out Test Performance ({util.classifier_name} on &lsquo;{util.target_column}&rsquo;)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Evaluates whether models trained on real, synthetic, or augmented data generalize to held-out unseen test patients.
+                </p>
+              </div>
+
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                     <tr>
                       <th className="px-3 py-2 font-semibold">Training Regime</th>
-                      <th className="px-3 py-2 font-semibold">Accuracy</th>
+                      <th className="px-3 py-2 font-semibold">Selected Model</th>
+                      <th className="px-3 py-2 font-semibold">Val Acc</th>
+                      <th className="px-3 py-2 font-semibold">Test Acc</th>
+                      <th className="px-3 py-2 font-semibold">Precision</th>
+                      <th className="px-3 py-2 font-semibold">Recall</th>
                       <th className="px-3 py-2 font-semibold">F1 Score</th>
                       <th className="px-3 py-2 font-semibold">ROC-AUC</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-mono">
-                    <tr>
-                      <td className="px-3 py-2 font-sans font-semibold text-slate-800">TRTR (Train Real, Test Real Baseline)</td>
-                      <td className="px-3 py-2">{util.trtr.accuracy}</td>
-                      <td className="px-3 py-2">{util.trtr.f1_score}</td>
-                      <td className="px-3 py-2">{util.trtr.roc_auc ?? 'N/A'}</td>
-                    </tr>
-                    <tr className="bg-teal-50/40">
-                      <td className="px-3 py-2 font-sans font-semibold text-teal-800">TSTR (Train Synthetic, Test Real)</td>
-                      <td className="px-3 py-2 font-bold text-teal-800">{util.tstr.accuracy}</td>
-                      <td className="px-3 py-2 font-bold text-teal-800">{util.tstr.f1_score}</td>
-                      <td className="px-3 py-2 font-bold text-teal-800">{util.tstr.roc_auc ?? 'N/A'}</td>
-                    </tr>
-                    <tr>
-                      <td className="px-3 py-2 font-sans font-semibold text-slate-800">Augmented (Real + Synthetic, Test Real)</td>
-                      <td className="px-3 py-2">{util.augmented.accuracy}</td>
-                      <td className="px-3 py-2">{util.augmented.f1_score}</td>
-                      <td className="px-3 py-2">{util.augmented.roc_auc ?? 'N/A'}</td>
-                    </tr>
+                    {(
+                      [
+                        { key: 'trtr', label: 'TRTR (Train Real Baseline)', fallback: util.trtr },
+                        { key: 'tstr', label: 'TSTR (Train Synthetic, Test Real)', fallback: util.tstr },
+                        { key: 'augmented', label: 'Augmented (Real + Synthetic)', fallback: util.augmented },
+                      ] as const
+                    ).map(({ key, label, fallback }) => {
+                      const reg = util.regimes?.[key];
+                      const testM: ClassifierSplitMetrics = reg?.test ?? fallback;
+                      const valAcc = reg?.validation?.accuracy;
+                      return (
+                        <tr key={key} className={key === 'tstr' ? 'bg-teal-50/40' : ''}>
+                          <td className={`px-3 py-2 font-sans font-semibold ${key === 'tstr' ? 'text-teal-800' : 'text-slate-800'}`}>
+                            {label}
+                          </td>
+                          <td className="px-3 py-2 font-sans text-slate-600">
+                            {reg?.selected_model ?? util.classifier_name}
+                          </td>
+                          <td className="px-3 py-2">
+                            {valAcc !== undefined ? `${(valAcc * 100).toFixed(2)}%` : 'N/A'}
+                          </td>
+                          <td className={`px-3 py-2 font-bold ${key === 'tstr' ? 'text-teal-800' : 'text-slate-900'}`}>
+                            {(testM.accuracy * 100).toFixed(2)}%
+                          </td>
+                          <td className="px-3 py-2">{(testM.precision * 100).toFixed(2)}%</td>
+                          <td className="px-3 py-2">{(testM.recall * 100).toFixed(2)}%</td>
+                          <td className="px-3 py-2">{(testM.f1_score * 100).toFixed(2)}%</td>
+                          <td className="px-3 py-2">{testM.roc_auc ?? 'N/A'}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
+
+              {/* Per-Regime Train / Val / Test Split Breakdown, Confusion Matrix & Candidate Models */}
+              {util.regimes && util.regimes[activeRegime] && (() => {
+                const regimeData = util.regimes[activeRegime];
+                const cm = regimeData.test?.confusion_matrix ?? [];
+                const labels =
+                  util.class_labels && util.class_labels.length === cm.length
+                    ? util.class_labels
+                    : cm.map((_, idx) => `Class ${idx}`);
+                const modelEntries = Object.entries(regimeData.models ?? {}) as [string, ModelEvaluationSplits][];
+
+                return (
+                  <div className="pt-4 border-t border-slate-100 space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wide">
+                          Train vs. Validation vs. Test Breakdown &amp; Candidate Models
+                        </h4>
+                        <p className="text-[11px] text-slate-500">
+                          Models are selected strictly on Validation accuracy; Test metrics come from a single unseen evaluation pass.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg text-xs">
+                        {(['trtr', 'tstr', 'augmented'] as const).map((rk) => (
+                          <button
+                            key={rk}
+                            onClick={() => setActiveRegime(rk)}
+                            className={`px-2.5 py-1 rounded-md font-semibold uppercase transition-colors ${
+                              activeRegime === rk
+                                ? 'bg-white text-teal-800 shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {rk}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Train / Val / Test Comparison for Best Model + Confusion Matrix */}
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                      <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        {(['train', 'validation', 'test'] as const).map((splitName) => {
+                          const sm = regimeData[splitName];
+                          return (
+                            <div
+                              key={splitName}
+                              className={`rounded-lg border p-3.5 text-xs ${
+                                splitName === 'test'
+                                  ? 'bg-teal-50/40 border-teal-200'
+                                  : 'bg-slate-50/70 border-slate-200'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between mb-2">
+                                <span className="font-bold uppercase text-[10px] text-slate-600">
+                                  {splitName} Split
+                                </span>
+                                <span className="font-mono text-[10px] text-slate-500">
+                                  {regimeData.selected_model}
+                                </span>
+                              </div>
+                              <div className="text-xl font-bold font-mono text-slate-900">
+                                {(sm.accuracy * 100).toFixed(2)}%
+                              </div>
+                              <div className="mt-2 space-y-0.5 text-[11px] font-mono text-slate-600">
+                                <div className="flex justify-between">
+                                  <span>Precision:</span>
+                                  <span>{(sm.precision * 100).toFixed(2)}%</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>Recall:</span>
+                                  <span>{(sm.recall * 100).toFixed(2)}%</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>F1 Score:</span>
+                                  <span>{(sm.f1_score * 100).toFixed(2)}%</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>ROC-AUC:</span>
+                                  <span>{sm.roc_auc ?? 'N/A'}</span>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Held-Out Test Confusion Matrix */}
+                      {cm.length > 0 && (
+                        <div className="rounded-lg border border-slate-200 p-3.5 bg-white">
+                          <div className="text-[10px] font-bold uppercase text-slate-600 mb-2">
+                            Test Confusion Matrix ({activeRegime.toUpperCase()})
+                          </div>
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-center text-[11px] font-mono border-collapse">
+                              <thead>
+                                <tr className="text-slate-500">
+                                  <th className="p-1 text-left font-sans text-[10px]">True \ Pred</th>
+                                  {labels.map((lbl) => (
+                                    <th key={lbl} className="p-1 font-sans truncate max-w-[64px]">
+                                      {lbl}
+                                    </th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {cm.map((rowVals, rIdx) => (
+                                  <tr key={labels[rIdx] ?? rIdx} className="border-t border-slate-100">
+                                    <td className="p-1 text-left font-sans font-semibold text-slate-700 truncate max-w-[64px]">
+                                      {labels[rIdx] ?? rIdx}
+                                    </td>
+                                    {rowVals.map((cell, cIdx) => (
+                                      <td
+                                        key={cIdx}
+                                        className={`p-1.5 rounded ${
+                                          rIdx === cIdx
+                                            ? 'bg-emerald-50 text-emerald-800 font-bold'
+                                            : 'text-slate-500'
+                                        }`}
+                                      >
+                                        {cell}
+                                      </td>
+                                    ))}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* All Candidate Models Comparison Table */}
+                    {modelEntries.length > 0 && (
+                      <div>
+                        <div className="text-[11px] font-bold text-slate-700 mb-2">
+                          Per-Model Evaluation ({activeRegime.toUpperCase()}) — Unfiltered Candidate Architectures
+                        </div>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                              <tr>
+                                <th className="px-3 py-2 font-semibold">Model Architecture</th>
+                                <th className="px-3 py-2 font-semibold">Train Acc</th>
+                                <th className="px-3 py-2 font-semibold">Val Acc</th>
+                                <th className="px-3 py-2 font-semibold">Test Acc</th>
+                                <th className="px-3 py-2 font-semibold">Test Precision</th>
+                                <th className="px-3 py-2 font-semibold">Test Recall</th>
+                                <th className="px-3 py-2 font-semibold">Test F1</th>
+                                <th className="px-3 py-2 font-semibold">Test ROC-AUC</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
+                              {modelEntries.map(([mName, splits]) => {
+                                const isWinner = mName === regimeData.selected_model;
+                                return (
+                                  <tr key={mName} className={isWinner ? 'bg-teal-50/50' : ''}>
+                                    <td className="px-3 py-2 font-sans font-semibold text-slate-800 flex items-center gap-1.5">
+                                      <span>{mName}</span>
+                                      {isWinner && (
+                                        <span className="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[9px] uppercase font-bold">
+                                          Val Best
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="px-3 py-2">{(splits.train.accuracy * 100).toFixed(2)}%</td>
+                                    <td className="px-3 py-2 font-semibold">{(splits.validation.accuracy * 100).toFixed(2)}%</td>
+                                    <td className={`px-3 py-2 font-bold ${isWinner ? 'text-teal-800' : 'text-slate-900'}`}>
+                                      {(splits.test.accuracy * 100).toFixed(2)}%
+                                    </td>
+                                    <td className="px-3 py-2">{(splits.test.precision * 100).toFixed(2)}%</td>
+                                    <td className="px-3 py-2">{(splits.test.recall * 100).toFixed(2)}%</td>
+                                    <td className="px-3 py-2">{(splits.test.f1_score * 100).toFixed(2)}%</td>
+                                    <td className="px-3 py-2">{splits.test.roc_auc ?? 'N/A'}</td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
 

@@ -31,12 +31,13 @@ export const ModelTrainingPage: React.FC = () => {
   const [datasetId, setDatasetId] = useState<string>('');
   const [modelType, setModelType] = useState<'medgan' | 'xray_dcgan'>('medgan');
   const [modelName, setModelName] = useState<string>('');
-  const [epochs, setEpochs] = useState<number>(30);
+  const [targetColumn, setTargetColumn] = useState<string>('');
+  const [epochs, setEpochs] = useState<number>(60);
   const [batchSize, setBatchSize] = useState<number>(32);
   const [latentDim, setLatentDim] = useState<number>(64);
-  const [learningRate, setLearningRate] = useState<number>(0.0002);
+  const [learningRate, setLearningRate] = useState<number>(0.0003);
   const [dpEnabled, setDpEnabled] = useState<boolean>(true);
-  const [targetEpsilon, setTargetEpsilon] = useState<number>(1.5);
+  const [targetEpsilon, setTargetEpsilon] = useState<number>(3.0);
   const [maxGradNorm, setMaxGradNorm] = useState<number>(1.0);
 
   const [isStarting, setIsStarting] = useState<boolean>(false);
@@ -103,6 +104,7 @@ export const ModelTrainingPage: React.FC = () => {
       dataset_id: datasetId,
       model_name: modelName.trim() || undefined,
       model_type: modelType,
+      target_column: modelType === 'medgan' ? (targetColumn.trim() || undefined) : undefined,
       epochs,
       batch_size: batchSize,
       latent_dim: latentDim,
@@ -148,13 +150,13 @@ export const ModelTrainingPage: React.FC = () => {
     const height = 170;
     const pad = 24;
     const allVals = pts.flatMap((p) =>
-      [p.g_loss, p.d_loss, p.ae_loss].filter((v): v is number => v !== null && v !== undefined)
+      [p.g_loss, p.d_loss, p.ae_loss, p.val_loss].filter((v): v is number => v !== null && v !== undefined)
     );
     const maxV = Math.max(...allVals, 1.0);
     const minV = Math.min(...allVals, 0.0);
     const span = Math.max(maxV - minV, 0.1);
 
-    const toPath = (selector: (p: (typeof pts)[0]) => number | null) => {
+    const toPath = (selector: (p: (typeof pts)[0]) => number | null | undefined) => {
       const coords = pts
         .map((p, idx) => {
           const val = selector(p);
@@ -186,6 +188,11 @@ export const ModelTrainingPage: React.FC = () => {
                 <span className="w-2.5 h-0.5 bg-indigo-500 inline-block" /> Autoencoder
               </span>
             )}
+            {pts.some((p) => p.val_loss !== null && p.val_loss !== undefined) && (
+              <span className="flex items-center gap-1 text-emerald-700">
+                <span className="w-2.5 h-0.5 bg-emerald-600 inline-block" /> Val Loss
+              </span>
+            )}
           </div>
         </div>
         <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-40 overflow-visible">
@@ -195,6 +202,9 @@ export const ModelTrainingPage: React.FC = () => {
           <path d={toPath((p) => p.d_loss)} fill="none" stroke="#f59e0b" strokeWidth="2" />
           {pts.some((p) => p.ae_loss !== null) && (
             <path d={toPath((p) => p.ae_loss)} fill="none" stroke="#6366f1" strokeWidth="1.8" strokeDasharray="4 2" />
+          )}
+          {pts.some((p) => p.val_loss !== null && p.val_loss !== undefined) && (
+            <path d={toPath((p) => p.val_loss)} fill="none" stroke="#059669" strokeWidth="2" strokeDasharray="3 2" />
           )}
         </svg>
       </div>
@@ -264,10 +274,10 @@ export const ModelTrainingPage: React.FC = () => {
               <Terminal className="w-4 h-4 text-teal-600" />
             </div>
             <div className="text-sm font-bold text-slate-800">
-              Adam (lr={learningRate})
+              AdamW (lr={learningRate})
             </div>
             <p className="text-[11px] text-slate-500 mt-0.5">
-              {dpEnabled ? `DP-SGD calibrated for ε ≤ ${targetEpsilon}` : 'DP-SGD Disabled (Unbounded)'}
+              {dpEnabled ? `60/20/20 Split • DP-SGD ε ≤ ${targetEpsilon}` : '60/20/20 Split • DP Disabled'}
             </p>
           </div>
         </div>
@@ -324,6 +334,21 @@ export const ModelTrainingPage: React.FC = () => {
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 text-slate-800"
               />
             </div>
+
+            {modelType === 'medgan' && (
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Target Column (For Conditional Class Training)
+                </label>
+                <input
+                  type="text"
+                  value={targetColumn}
+                  onChange={(e) => setTargetColumn(e.target.value)}
+                  placeholder="Auto-detect (e.g. diabetes, target)"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-slate-800"
+                />
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -486,9 +511,12 @@ export const ModelTrainingPage: React.FC = () => {
               {renderLossChart(selectedJob)}
 
               {selectedJob.loss_history.length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
                   {(() => {
                     const last = selectedJob.loss_history[selectedJob.loss_history.length - 1];
+                    const linkedModel = models.find((m) => m.id === selectedJob.model_id);
+                    const bestVal = linkedModel?.metrics?.best_val_loss;
+                    const bestEp = linkedModel?.metrics?.best_epoch;
                     return (
                       <>
                         <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
@@ -500,9 +528,17 @@ export const ModelTrainingPage: React.FC = () => {
                           <div className="font-bold font-mono text-amber-700">{last.d_loss}</div>
                         </div>
                         <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                          <div className="text-[10px] text-slate-500">AE Recon Loss</div>
+                          <div className="text-[10px] text-slate-500">AE / Cond Loss</div>
                           <div className="font-bold font-mono text-indigo-700">
                             {last.ae_loss ?? 'N/A'}
+                          </div>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                          <div className="text-[10px] text-slate-500">Validation Loss</div>
+                          <div className="font-bold font-mono text-emerald-700">
+                            {bestVal !== undefined
+                              ? `${bestVal}${bestEp ? ` (ep ${bestEp})` : ''}`
+                              : last.val_loss ?? 'N/A'}
                           </div>
                         </div>
                         <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">

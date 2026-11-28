@@ -165,7 +165,7 @@ export const DatasetLaboratoryPage: React.FC = () => {
     }
   };
 
-  const handleSeedSample = async (modality: 'tabular' | 'imaging') => {
+  const handleSeedSample = async (modality: 'tabular' | 'breast_cancer' | 'imaging') => {
     setIsSeeding(true);
     setUploadError(null);
     setUploadSuccess(null);
@@ -419,7 +419,15 @@ export const DatasetLaboratoryPage: React.FC = () => {
                   onClick={() => handleSeedSample('tabular')}
                   className="px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-semibold transition-colors"
                 >
-                  Load Sample Clinical EHR (300 rows)
+                  Load Sample Clinical EHR (400 rows)
+                </button>
+                <button
+                  type="button"
+                  disabled={isSeeding}
+                  onClick={() => handleSeedSample('breast_cancer')}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition-colors"
+                >
+                  Load Real Breast Cancer (569 rows)
                 </button>
                 <button
                   type="button"
@@ -427,7 +435,7 @@ export const DatasetLaboratoryPage: React.FC = () => {
                   onClick={() => handleSeedSample('imaging')}
                   className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-semibold transition-colors"
                 >
-                  Load Sample Chest X-Ray Cohort (36 imgs)
+                  Load Sample Chest X-Ray Cohort (90 imgs)
                 </button>
                 <input
                   ref={zipInputRef}
