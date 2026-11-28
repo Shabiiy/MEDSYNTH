@@ -1,0 +1,24 @@
+seed: 42
+device: auto  # uses cuda automatically when available, otherwise cpu
+
+tabular:
+  pima_dataset: real_datasets/pima_indians_diabetes.csv
+  ehr_rows: 400
+  epochs: 80
+  batch_size: 32
+  latent_dim: 64
+  learning_rate: 0.0003
+  delta: 1.0e-5
+  max_grad_norm: 1.0
+  epsilon_sweep: [null, 8.0, 3.0, 1.5, 1.0]
+
+imaging:
+  count_per_class: 250  # 60/20/20 split yields ~50 test images/class (or >=100 with count_per_class=500 benchmark script)
+  epochs: 35
+  batch_size: 8
+  latent_dim: 64
+  learning_rate: 0.0003
+  delta: 1.0e-5
+  max_grad_norm: 1.0
+  epsilon_sweep: [null, 8.0, 3.0, 1.5, 1.0]
+  seeds: [42, 7, 13, 21, 99]

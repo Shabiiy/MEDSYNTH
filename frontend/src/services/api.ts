@@ -401,6 +401,12 @@ export class ApiClient {
   getReportDownloadUrl(reportId: string): string {
     return `${this.baseUrl}/api/reports/${encodeURIComponent(reportId)}/download`;
   }
+
+  async getEpsilonSweep() {
+    return this.requestJson<import('../types/api').EpsilonSweepResponse>(
+      '/api/experiments/epsilon-sweep'
+    );
+  }
 }
 
 export const api = new ApiClient();

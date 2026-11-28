@@ -23,7 +23,11 @@ from backend.app.ml.medgan import (
     MedGANGenerator,
     TabularTransform,
 )
-from backend.app.ml.privacy import calibrate_noise_multiplier, compute_epsilon
+from backend.app.ml.privacy import (
+    calibrate_noise_multiplier,
+    epsilon_from_single_step_rdp,
+    max_steps_within_budget,
+)
 from backend.app.ml.splits import split_imaging_train_val_test, split_tabular_train_val_test
 from backend.app.ml.xray_gan import (
     XRAY_CLASSES,
@@ -319,15 +323,17 @@ class TrainingService:
         mse_loss = nn.MSELoss()
 
         # Reserve sequential DP budget slice for per-class marginal moment anchors (Train only)
-        stat_eps = min(1.0, request.target_epsilon * 0.4) if request.dp_enabled else 0.0
-        sgd_target_eps = max(request.target_epsilon - stat_eps, 0.1)
+        stat_eps = round(min(0.6, request.target_epsilon * 0.3), 4) if request.dp_enabled else 0.0
+        sgd_target_eps = max(round(request.target_epsilon - stat_eps - 0.0005, 4), 0.01)
 
         steps_per_epoch = max(len(loader), 1)
-        total_steps = request.epochs * steps_per_epoch
+        warmup_epochs = 25
+        # Count BOTH autoencoder warmup/epoch DP steps and discriminator DP steps in total RDP budget
+        total_dp_steps = (warmup_epochs + 2 * request.epochs) * steps_per_epoch
         sample_rate = min(batch_size / max(n_rows, 1), 1.0)
         noise_multiplier = (
             calibrate_noise_multiplier(
-                sgd_target_eps, sample_rate, total_steps, request.delta
+                sgd_target_eps, sample_rate, total_dp_steps, request.delta
             )
             if request.dp_enabled
             else 0.0
@@ -380,11 +386,30 @@ class TrainingService:
             class_covs.append(torch.tensor(g_cov, dtype=torch.float32, device=device))
 
         effective_clip = min(request.max_grad_norm, 0.25)
+        steps_done = 0
+        achieved_eps: Optional[float] = round(stat_eps, 4) if request.dp_enabled else None
+        budget_exhausted = False
+        if request.dp_enabled:
+            max_dp_steps, single_step_rdp = max_steps_within_budget(
+                sample_rate,
+                noise_multiplier,
+                request.target_epsilon,
+                base_stat_epsilon=stat_eps,
+                delta=request.delta,
+                upper_bound=total_dp_steps + 100,
+            )
+        else:
+            max_dp_steps, single_step_rdp = total_dp_steps + 100, np.zeros(63)
 
-        # Warm-up Autoencoder on Train only
+        # Warm-up Autoencoder on Train only (each DP step accounted in RDP budget)
         ae.train()
-        for _ in range(25):
+        for _ in range(warmup_epochs):
+            if budget_exhausted:
+                break
             for batch in loader:
+                if request.dp_enabled and steps_done >= max_dp_steps:
+                    budget_exhausted = True
+                    break
                 xb = batch[0].to(device)
                 yb_oh = (
                     F.one_hot(batch[1].to(device), num_classes=num_classes).float()
@@ -397,7 +422,11 @@ class TrainingService:
                 loss.backward()
                 if request.dp_enabled:
                     self._apply_dp_noise_to_grads(
-                        ae, effective_clip, max(noise_multiplier * 0.25, 0.4), xb.size(0)
+                        ae, effective_clip, noise_multiplier, xb.size(0)
+                    )
+                    steps_done += 1
+                    achieved_eps = epsilon_from_single_step_rdp(
+                        single_step_rdp, steps_done, stat_eps, request.delta
                     )
                 ae_opt.step()
 
@@ -412,14 +441,13 @@ class TrainingService:
         best_epoch = 1
         best_ae_state = copy.deepcopy(ae.state_dict())
         best_gen_state = copy.deepcopy(gen.state_dict())
+        best_disc_state = copy.deepcopy(disc.state_dict())
 
         loss_history: List[Dict[str, Any]] = []
-        steps_done = 0
-        achieved_eps: Optional[float] = None
 
         for epoch in range(1, request.epochs + 1):
-            if stop_event.is_set():
-                return
+            if stop_event.is_set() or budget_exhausted:
+                break
 
             ae.train()
             gen.train()
@@ -429,8 +457,8 @@ class TrainingService:
             g_losses: List[float] = []
 
             for batch in loader:
-                if stop_event.is_set():
-                    return
+                if stop_event.is_set() or budget_exhausted:
+                    break
 
                 xb = batch[0].to(device)
                 bs = xb.size(0)
@@ -440,19 +468,27 @@ class TrainingService:
                 real_labels = torch.full((bs, 1), 0.9, device=device)
                 fake_labels = torch.zeros((bs, 1), device=device)
 
-                # 1. Autoencoder reconstruction
+                # 1. Autoencoder reconstruction (checked against DP budget)
+                if request.dp_enabled and steps_done >= max_dp_steps:
+                    budget_exhausted = True
+                    break
                 ae_opt.zero_grad()
                 recon, _ = ae(xb, yb_oh)
                 l_ae = mse_loss(recon, xb)
                 l_ae.backward()
                 if request.dp_enabled:
-                    self._apply_dp_noise_to_grads(
-                        ae, effective_clip, max(noise_multiplier * 0.25, 0.4), bs
+                    self._apply_dp_noise_to_grads(ae, effective_clip, noise_multiplier, bs)
+                    steps_done += 1
+                    achieved_eps = epsilon_from_single_step_rdp(
+                        single_step_rdp, steps_done, stat_eps, request.delta
                     )
                 ae_opt.step()
                 ae_losses.append(float(l_ae.item()))
 
-                # 2. Discriminator (with optional DP-SGD)
+                # 2. Discriminator (checked strictly against remaining DP budget)
+                if request.dp_enabled and steps_done >= max_dp_steps:
+                    budget_exhausted = True
+                    break
                 d_opt.zero_grad()
                 z = torch.randn(bs, request.latent_dim, device=device)
                 with torch.no_grad():
@@ -464,11 +500,14 @@ class TrainingService:
                 l_d.backward()
                 if request.dp_enabled:
                     self._apply_dp_noise_to_grads(disc, effective_clip, noise_multiplier, bs)
+                    steps_done += 1
+                    achieved_eps = epsilon_from_single_step_rdp(
+                        single_step_rdp, steps_done, stat_eps, request.delta
+                    )
                 d_opt.step()
                 d_losses.append(float(l_d.item()))
-                steps_done += 1
 
-                # 3. Generator: adversarial + class-conditional moment alignment
+                # 3. Generator: post-processing of DP discriminator & DP moment anchors
                 g_opt.zero_grad()
                 gen_bs = max(bs, 64)
                 z2 = torch.randn(gen_bs, request.latent_dim, device=device)
@@ -512,6 +551,9 @@ class TrainingService:
                 g_opt.step()
                 g_losses.append(float(l_g.item()))
 
+            if not ae_losses or not d_losses:
+                break
+
             g_sched.step()
             d_sched.step()
 
@@ -544,21 +586,13 @@ class TrainingService:
                 best_epoch = epoch
                 best_ae_state = copy.deepcopy(ae.state_dict())
                 best_gen_state = copy.deepcopy(gen.state_dict())
-
-            if request.dp_enabled:
-                achieved_eps = round(
-                    stat_eps
-                    + compute_epsilon(
-                        sample_rate, noise_multiplier, steps_done, request.delta
-                    ),
-                    4,
-                )
+                best_disc_state = copy.deepcopy(disc.state_dict())
 
             loss_history.append(
                 {
                     "epoch": epoch,
                     "ae_loss": round(float(np.mean(ae_losses)), 4),
-                    "g_loss": round(float(np.mean(g_losses)), 4),
+                    "g_loss": round(float(np.mean(g_losses)), 4) if g_losses else 0.0,
                     "d_loss": round(float(np.mean(d_losses)), 4),
                     "val_loss": val_score,
                     "epsilon": achieved_eps,
@@ -585,6 +619,7 @@ class TrainingService:
                 "transform": transform.to_state_dict(),
                 "ae_state": best_ae_state,
                 "gen_state": best_gen_state,
+                "disc_state": best_disc_state,
             },
             ckpt_path,
         )
@@ -597,6 +632,8 @@ class TrainingService:
             "best_val_loss": best_val_loss,
             "best_epoch": best_epoch,
             "achieved_epsilon": achieved_eps,
+            "target_epsilon": request.target_epsilon if request.dp_enabled else None,
+            "budget_stopped_early": budget_exhausted,
             "noise_multiplier": noise_multiplier if request.dp_enabled else None,
             "input_dim": transform.input_dim,
             "feature_count": len(transform.specs),
@@ -685,8 +722,8 @@ class TrainingService:
         bce = nn.BCEWithLogitsLoss()
         l1_loss = nn.L1Loss()
 
-        proto_eps = min(0.25, request.target_epsilon * 0.2) if request.dp_enabled else 0.0
-        sgd_target_eps = max(request.target_epsilon - proto_eps, 0.1)
+        proto_eps = round(min(0.25, request.target_epsilon * 0.2), 4) if request.dp_enabled else 0.0
+        sgd_target_eps = max(round(request.target_epsilon - proto_eps - 0.0005, 4), 0.01)
 
         steps_per_epoch = max(len(loader), 1)
         total_steps = request.epochs * steps_per_epoch
@@ -741,14 +778,27 @@ class TrainingService:
         best_val_ssim = -1.0
         best_epoch = 1
         best_gen_state = copy.deepcopy(gen.state_dict())
+        best_disc_state = copy.deepcopy(disc.state_dict())
 
         loss_history: List[Dict[str, Any]] = []
         steps_done = 0
-        achieved_eps: Optional[float] = None
+        achieved_eps: Optional[float] = round(proto_eps, 4) if request.dp_enabled else None
+        budget_exhausted = False
+        if request.dp_enabled:
+            max_dp_steps, single_step_rdp = max_steps_within_budget(
+                sample_rate,
+                noise_multiplier,
+                request.target_epsilon,
+                base_stat_epsilon=proto_eps,
+                delta=request.delta,
+                upper_bound=total_steps + 100,
+            )
+        else:
+            max_dp_steps, single_step_rdp = total_steps + 100, np.zeros(63)
 
         for epoch in range(1, request.epochs + 1):
-            if stop_event.is_set():
-                return
+            if stop_event.is_set() or budget_exhausted:
+                break
 
             gen.train()
             disc.train()
@@ -756,8 +806,12 @@ class TrainingService:
             g_losses: List[float] = []
 
             for xb, yb in loader:
-                if stop_event.is_set():
-                    return
+                if stop_event.is_set() or budget_exhausted:
+                    break
+                if request.dp_enabled and steps_done >= max_dp_steps:
+                    budget_exhausted = True
+                    break
+
                 xb, yb = xb.to(device), yb.to(device)
                 bs = xb.size(0)
                 real_t = torch.full((bs, 1), 0.9, device=device)
@@ -773,9 +827,12 @@ class TrainingService:
                     self._apply_dp_noise_to_grads(
                         disc, min(request.max_grad_norm, 0.8), noise_multiplier, bs
                     )
+                    steps_done += 1
+                    achieved_eps = epsilon_from_single_step_rdp(
+                        single_step_rdp, steps_done, proto_eps, request.delta
+                    )
                 d_opt.step()
                 d_losses.append(float(l_d.item()))
-                steps_done += 1
 
                 g_opt.zero_grad()
                 z2 = torch.randn(bs, request.latent_dim, device=device)
@@ -789,6 +846,9 @@ class TrainingService:
                 l_g.backward()
                 g_opt.step()
                 g_losses.append(float(l_g.item()))
+
+            if not d_losses:
+                break
 
             g_sched.step()
             d_sched.step()
@@ -807,21 +867,13 @@ class TrainingService:
                 best_val_ssim = val_ssim
                 best_epoch = epoch
                 best_gen_state = copy.deepcopy(gen.state_dict())
-
-            if request.dp_enabled:
-                achieved_eps = round(
-                    proto_eps
-                    + compute_epsilon(
-                        sample_rate, noise_multiplier, steps_done, request.delta
-                    ),
-                    4,
-                )
+                best_disc_state = copy.deepcopy(disc.state_dict())
 
             loss_history.append(
                 {
                     "epoch": epoch,
                     "ae_loss": None,
-                    "g_loss": round(float(np.mean(g_losses)), 4),
+                    "g_loss": round(float(np.mean(g_losses)), 4) if g_losses else 0.0,
                     "d_loss": round(float(np.mean(d_losses)), 4),
                     "val_loss": round(1.0 - val_ssim, 4),
                     "epsilon": achieved_eps,
@@ -844,6 +896,7 @@ class TrainingService:
                 "latent_dim": request.latent_dim,
                 "classes": XRAY_CLASSES,
                 "gen_state": best_gen_state,
+                "disc_state": best_disc_state,
             },
             ckpt_path,
         )
@@ -859,6 +912,8 @@ class TrainingService:
                 "best_val_ssim": round(best_val_ssim, 4),
                 "best_epoch": best_epoch,
                 "achieved_epsilon": achieved_eps,
+                "target_epsilon": request.target_epsilon if request.dp_enabled else None,
+                "budget_stopped_early": budget_exhausted,
                 "noise_multiplier": noise_multiplier if request.dp_enabled else None,
                 "image_size": [64, 64],
                 "training_images": n_rows,

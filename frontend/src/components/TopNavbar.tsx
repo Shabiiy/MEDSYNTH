@@ -36,7 +36,7 @@ const TAB_TITLES: Record<NavigationTab, { title: string; subtitle: string }> = {
   },
   'privacy-analysis': {
     title: 'Privacy & Differential Privacy Auditing',
-    subtitle: 'Mathematical privacy guarantees (DP), re-identification risk, and leakage prevention',
+    subtitle: 'DP-SGD budget verification, Membership Inference Attack (MIA) AUC, and DCR/NNDR distance checks',
   },
   'generated-datasets': {
     title: 'Generated Datasets Library',

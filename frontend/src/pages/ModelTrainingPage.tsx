@@ -542,10 +542,32 @@ export const ModelTrainingPage: React.FC = () => {
                           </div>
                         </div>
                         <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                          <div className="text-[10px] text-slate-500">Privacy Spent (ε)</div>
-                          <div className="font-bold font-mono text-emerald-700">
-                            {last.epsilon !== null ? `ε = ${last.epsilon}` : 'Disabled'}
-                          </div>
+                          <div className="text-[10px] text-slate-500">Privacy (Achieved / Target)</div>
+                          {(() => {
+                            const tgtEps =
+                              linkedModel?.privacy_config?.target_epsilon ??
+                              linkedModel?.metrics?.target_epsilon;
+                            const achEps = last.epsilon;
+                            const dpOn =
+                              linkedModel?.privacy_config?.dp_enabled ?? achEps !== null;
+                            const ok =
+                              !dpOn ||
+                              (achEps !== null &&
+                                tgtEps !== undefined &&
+                                tgtEps !== null &&
+                                achEps <= tgtEps);
+                            return (
+                              <div
+                                className={`font-bold font-mono ${
+                                  ok ? 'text-emerald-700' : 'text-rose-700'
+                                }`}
+                              >
+                                {dpOn && achEps !== null
+                                  ? `ε=${achEps}${tgtEps ? ` / ≤${tgtEps}` : ''}`
+                                  : 'DP Off'}
+                              </div>
+                            );
+                          })()}
                         </div>
                       </>
                     );

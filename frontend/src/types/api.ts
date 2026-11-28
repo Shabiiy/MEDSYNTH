@@ -262,12 +262,39 @@ export interface PrivacyAuditMetrics {
   achieved_epsilon?: number | null;
   target_epsilon?: number | null;
   delta?: number | null;
+  budget_satisfied?: boolean;
   mean_dcr: number;
   min_dcr: number;
   nndr_mean: number;
   exact_match_count: number;
   reidentification_risk_pct: number;
+  privacy_summary?: string;
+  mia_dcr_auc?: number | null;
+  mia_disc_auc?: number | null;
+  mia_status?: string;
   compliance_status: string;
+}
+
+export interface EpsilonSweepRow {
+  modality: string;
+  dataset: string;
+  epsilon_setting: string;
+  epsilon_target: string;
+  epsilon_achieved: string;
+  budget_satisfied: string;
+  tstr_accuracy: string;
+  trtr_accuracy: string;
+  ks_pass_rate_pct: string;
+  correlation_mae: string;
+  ssim_mean: string;
+  fid_score: string;
+  mia_dcr_auc: string;
+  mia_disc_auc: string;
+}
+
+export interface EpsilonSweepResponse {
+  available: boolean;
+  rows: EpsilonSweepRow[];
 }
 
 export interface ClassifierSplitMetrics {

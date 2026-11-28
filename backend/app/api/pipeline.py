@@ -135,3 +135,17 @@ async def list_reports() -> List[ReportResponse]:
 async def download_report(report_id: str):
     path = evaluation_service.get_report_path(report_id)
     return FileResponse(path, media_type="text/markdown", filename=path.name)
+
+
+@router.get("/experiments/epsilon-sweep")
+async def get_epsilon_sweep():
+    import csv
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parent.parent.parent.parent
+    csv_path = repo_root / "results" / "epsilon_sweep.csv"
+    if not csv_path.exists():
+        return {"available": False, "rows": []}
+    with csv_path.open("r", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    return {"available": True, "rows": rows}

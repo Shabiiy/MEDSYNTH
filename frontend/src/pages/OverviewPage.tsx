@@ -207,17 +207,17 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   Differential Privacy Guarantees
                 </div>
                 <p className="text-slate-500 text-[11px] leading-relaxed">
-                  DP-SGD with bounded mathematical noise injection (ε, δ guarantees) ensuring generative weights never memorize unique patients.
+                  DP-SGD with bounded noise calibration (ε, δ) strictly enforced during training to limit record-level memorization.
                 </p>
               </div>
 
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80">
                 <div className="font-semibold text-slate-800 mb-1 flex items-center gap-1.5">
                   <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 inline-flex items-center justify-center text-[10px] font-bold">4</span>
-                  Clinical Indistinguishability
+                  Statistical Fidelity &amp; MIA Validation
                 </div>
                 <p className="text-slate-500 text-[11px] leading-relaxed">
-                  Validation through Fréchet Inception Distance (FID), Structural Similarity (SSIM), and Kolmogorov-Smirnov (KS) fidelity tests.
+                  Validation through FID, NN-SSIM, Benjamini–Hochberg corrected KS tests, downstream TSTR utility, and Membership Inference Attack AUC.
                 </p>
               </div>
             </div>

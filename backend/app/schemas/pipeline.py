@@ -142,11 +142,16 @@ class PrivacyAuditMetrics(BaseModel):
     achieved_epsilon: Optional[float] = None
     target_epsilon: Optional[float] = None
     delta: Optional[float] = None
+    budget_satisfied: bool = True
     mean_dcr: float
     min_dcr: float
     nndr_mean: float
     exact_match_count: int
     reidentification_risk_pct: float
+    privacy_summary: str = ""
+    mia_dcr_auc: Optional[float] = None
+    mia_disc_auc: Optional[float] = None
+    mia_status: str = "Not Evaluated"
     compliance_status: str
 
 

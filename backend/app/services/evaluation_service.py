@@ -28,10 +28,17 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.svm import SVC
 
+import torch
 from backend.app.config import get_settings
+from backend.app.ml.medgan import MedGANDiscriminator, TabularTransform
+from backend.app.ml.privacy import (
+    compute_dcr_mia_auc,
+    compute_discriminator_mia_auc,
+    compute_privacy_verdict,
+)
 from backend.app.ml.splits import split_imaging_train_val_test, split_tabular_train_val_test
 from backend.app.ml.xray_classifier import train_and_evaluate_xray_cnn
-from backend.app.ml.xray_gan import XRAY_CLASSES, compute_fid, compute_ssim
+from backend.app.ml.xray_gan import XRAY_CLASSES, XRayDiscriminator, compute_fid, compute_ssim
 from backend.app.schemas.pipeline import (
     EvaluationRequest,
     EvaluationResponse,
@@ -194,17 +201,23 @@ class EvaluationService:
             real_df[common_cols], syn_clean[common_cols], preferred_target
         )
 
-        # 3. Privacy Audit against Train split (and real records)
+        # 3. Privacy Audit against Train vs unseen Test split
+        train_raw, _, test_raw, _ = split_tabular_train_val_test(
+            real_df[common_cols], target_column=preferred_target, seed=42
+        )
         privacy_metrics = self._compute_tabular_privacy(
-            real_clean[common_cols], syn_clean[common_cols], model
+            train_raw[common_cols] if len(train_raw) > 0 else real_clean[common_cols],
+            test_raw[common_cols] if len(test_raw) > 0 else pd.DataFrame(columns=common_cols),
+            syn_clean[common_cols],
+            model,
         )
 
         stat_score = max(0.0, min(100.0, (1.0 - corr_mae) * 60.0 + (pass_rate * 0.4)))
         util_score = utility_metrics.get("utility_retention_pct", 75.0)
         priv_score = (
             100.0
-            if privacy_metrics.exact_match_count == 0
-            else max(40.0, 100.0 - privacy_metrics.exact_match_count * 10.0)
+            if (privacy_metrics.exact_match_count == 0 and privacy_metrics.budget_satisfied)
+            else max(40.0, 100.0 - privacy_metrics.exact_match_count * 10.0 - (0.0 if privacy_metrics.budget_satisfied else 25.0))
         )
         overall = round(float(0.35 * stat_score + 0.40 * min(util_score, 100.0) + 0.25 * priv_score), 1)
 
@@ -396,11 +409,17 @@ class EvaluationService:
         }
 
     def _compute_tabular_privacy(
-        self, real_df: pd.DataFrame, syn_df: pd.DataFrame, model: Dict[str, Any]
+        self,
+        train_df: pd.DataFrame,
+        test_df: pd.DataFrame,
+        syn_df: pd.DataFrame,
+        model: Dict[str, Any],
     ) -> PrivacyAuditMetrics:
-        num_cols = [c for c in real_df.columns if pd.api.types.is_numeric_dtype(real_df[c])]
+        num_cols = [c for c in train_df.columns if pd.api.types.is_numeric_dtype(train_df[c])]
+        mia_dcr_auc: Optional[float] = None
+        mia_disc_auc: Optional[float] = None
         if num_cols:
-            r_mat = real_df[num_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
+            r_mat = train_df[num_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
             s_mat = syn_df[num_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
             col_min = np.min(r_mat, axis=0)
             col_span = np.maximum(np.max(r_mat, axis=0) - col_min, 1e-6)
@@ -418,31 +437,77 @@ class EvaluationService:
             nndr_mean = round(float(np.mean(nndr)), 4)
             exact_matches = int(np.sum(d1 < 1e-4))
             risk_pct = round(float(np.mean(d1 < 0.02) * 100.0), 2)
+
+            if len(test_df) >= 4:
+                te_mat = test_df[num_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
+                te_norm = (te_mat - col_min) / col_span
+                mia_dcr_auc = compute_dcr_mia_auc(r_norm, te_norm, s_norm)
         else:
             mean_dcr, min_dcr, nndr_mean, exact_matches, risk_pct = 0.25, 0.1, 0.75, 0, 0.0
+
+        # Optional discriminator-confidence MIA when discriminator weights are saved
+        ckpt_path_str = model.get("checkpoint_path")
+        if ckpt_path_str and Path(ckpt_path_str).exists() and len(train_df) >= 4 and len(test_df) >= 4:
+            try:
+                ckpt = torch.load(ckpt_path_str, map_location="cpu", weights_only=False)
+                if ckpt.get("model_type") == "medgan" and "disc_state" in ckpt and "transform" in ckpt:
+                    tf = TabularTransform.from_state_dict(ckpt["transform"])
+                    x_tr_t, y_tr_t = tf.transform(train_df)
+                    x_te_t, y_te_t = tf.transform(test_df)
+                    n_cls = int(ckpt.get("num_classes", 0))
+                    disc = MedGANDiscriminator(input_dim=tf.input_dim, num_classes=n_cls)
+                    disc.load_state_dict(ckpt["disc_state"])
+                    disc.eval()
+                    with torch.no_grad():
+                        y_tr_oh = torch.nn.functional.one_hot(torch.from_numpy(y_tr_t), num_classes=n_cls).float() if (n_cls >= 2 and y_tr_t is not None) else None
+                        y_te_oh = torch.nn.functional.one_hot(torch.from_numpy(y_te_t), num_classes=n_cls).float() if (n_cls >= 2 and y_te_t is not None) else None
+                        s_tr = torch.sigmoid(disc(torch.from_numpy(x_tr_t), y_tr_oh)).squeeze(1).numpy()
+                        s_te = torch.sigmoid(disc(torch.from_numpy(x_te_t), y_te_oh)).squeeze(1).numpy()
+                    mia_disc_auc = compute_discriminator_mia_auc(s_tr, s_te)
+            except Exception:
+                mia_disc_auc = None
 
         priv_cfg = model.get("privacy_config", {})
         dp_enabled = bool(priv_cfg.get("dp_enabled", False))
         achieved_eps = model.get("metrics", {}).get("achieved_epsilon")
         target_eps = priv_cfg.get("target_epsilon")
         delta = priv_cfg.get("delta")
-
-        status_label = (
-            "DP-Verified & Safe"
-            if dp_enabled and exact_matches == 0 and risk_pct < 5.0
-            else "Review Recommended"
+        budget_ok = (not dp_enabled) or (
+            achieved_eps is not None and target_eps is not None and float(achieved_eps) <= float(target_eps)
         )
+        status_label = compute_privacy_verdict(dp_enabled, achieved_eps, target_eps, exact_matches, risk_pct)
+        priv_summary = (
+            f"No exact matches found; DCR={mean_dcr}, NNDR={nndr_mean} ({risk_pct}% within 0.02 threshold)"
+            if exact_matches == 0
+            else f"{exact_matches} exact near-copies detected; DCR={mean_dcr}, NNDR={nndr_mean}"
+        )
+        mia_vals = [v for v in (mia_dcr_auc, mia_disc_auc) if v is not None]
+        if not mia_vals:
+            mia_status = "Not Evaluated"
+        else:
+            max_auc = max(mia_vals)
+            if max_auc <= 0.58:
+                mia_status = "Safe (~0.50 random baseline)"
+            elif max_auc <= 0.68:
+                mia_status = "Moderate Membership Margin"
+            else:
+                mia_status = "Elevated Membership Signal"
 
         return PrivacyAuditMetrics(
             dp_enabled=dp_enabled,
             achieved_epsilon=achieved_eps,
             target_epsilon=target_eps,
             delta=delta,
+            budget_satisfied=budget_ok,
             mean_dcr=mean_dcr,
             min_dcr=min_dcr,
             nndr_mean=nndr_mean,
             exact_match_count=exact_matches,
             reidentification_risk_pct=risk_pct,
+            privacy_summary=priv_summary,
+            mia_dcr_auc=mia_dcr_auc,
+            mia_disc_auc=mia_disc_auc,
+            mia_status=mia_status,
             compliance_status=status_label,
         )
 
@@ -554,8 +619,9 @@ class EvaluationService:
             else 0.0
         )
 
-        # Pixel-space DCR/NNDR privacy check against Train images
+        # Pixel-space DCR/NNDR & MIA privacy check against Train vs unseen Test images
         r_flat = X_tr.reshape(len(X_tr), -1) if len(X_tr) > 0 else ref_for_ssim.reshape(len(ref_for_ssim), -1)
+        t_flat = X_te.reshape(len(X_te), -1) if len(X_te) > 0 else np.zeros((0, 64 * 64), dtype=np.float32)
         s_flat = X_syn.reshape(len(X_syn), -1)
         dists = cdist(s_flat, r_flat, metric="euclidean") / np.sqrt(64 * 64)
         sorted_d = np.sort(dists, axis=1)
@@ -563,19 +629,64 @@ class EvaluationService:
         d2 = sorted_d[:, 1] if sorted_d.shape[1] > 1 else d1 + 1e-6
         nndr_mean = round(float(np.mean(d1 / np.maximum(d2, 1e-6))), 4)
         exact_matches = int(np.sum(d1 < 1e-3))
+        risk_pct = round(float(np.mean(d1 < 0.03) * 100.0), 2)
+        mia_dcr_auc = compute_dcr_mia_auc(r_flat / np.sqrt(64 * 64), t_flat / np.sqrt(64 * 64), s_flat / np.sqrt(64 * 64))
+        mia_disc_auc: Optional[float] = None
+        ckpt_path_str = model.get("checkpoint_path")
+        if ckpt_path_str and Path(ckpt_path_str).exists() and len(X_tr) >= 4 and len(X_te) >= 4:
+            try:
+                ckpt = torch.load(ckpt_path_str, map_location="cpu", weights_only=False)
+                if ckpt.get("model_type") == "xray_dcgan" and "disc_state" in ckpt:
+                    disc = XRayDiscriminator(num_classes=len(XRAY_CLASSES))
+                    disc.load_state_dict(ckpt["disc_state"])
+                    disc.eval()
+                    with torch.no_grad():
+                        xt_tr = torch.from_numpy((X_tr * 2.0 - 1.0)[:, None, :, :]).float()
+                        xt_te = torch.from_numpy((X_te * 2.0 - 1.0)[:, None, :, :]).float()
+                        s_tr = torch.sigmoid(disc(xt_tr, torch.from_numpy(y_tr).long())).squeeze(1).numpy()
+                        s_te = torch.sigmoid(disc(xt_te, torch.from_numpy(y_te).long())).squeeze(1).numpy()
+                    mia_disc_auc = compute_discriminator_mia_auc(s_tr, s_te)
+            except Exception:
+                mia_disc_auc = None
 
         priv_cfg = model.get("privacy_config", {})
+        dp_enabled = bool(priv_cfg.get("dp_enabled", False))
+        achieved_eps = model.get("metrics", {}).get("achieved_epsilon")
+        target_eps = priv_cfg.get("target_epsilon")
+        budget_ok = (not dp_enabled) or (
+            achieved_eps is not None and target_eps is not None and float(achieved_eps) <= float(target_eps)
+        )
+        verdict = compute_privacy_verdict(dp_enabled, achieved_eps, target_eps, exact_matches, risk_pct)
+        mean_dcr_val = round(float(np.mean(d1)), 4)
+        priv_summary = (
+            f"No exact matches found; DCR={mean_dcr_val}, NNDR={nndr_mean} ({risk_pct}% within 0.03 threshold)"
+            if exact_matches == 0
+            else f"{exact_matches} exact pixel matches found; DCR={mean_dcr_val}"
+        )
+        mia_vals = [v for v in (mia_dcr_auc, mia_disc_auc) if v is not None]
+        if not mia_vals:
+            mia_status = "Not Evaluated"
+        else:
+            mia_status = "Safe (~0.50 random baseline)" if max(mia_vals) <= 0.58 else (
+                "Moderate Membership Margin" if max(mia_vals) <= 0.68 else "Elevated Membership Signal"
+            )
+
         privacy_metrics = PrivacyAuditMetrics(
-            dp_enabled=bool(priv_cfg.get("dp_enabled", False)),
-            achieved_epsilon=model.get("metrics", {}).get("achieved_epsilon"),
-            target_epsilon=priv_cfg.get("target_epsilon"),
+            dp_enabled=dp_enabled,
+            achieved_epsilon=achieved_eps,
+            target_epsilon=target_eps,
             delta=priv_cfg.get("delta"),
-            mean_dcr=round(float(np.mean(d1)), 4),
+            budget_satisfied=budget_ok,
+            mean_dcr=mean_dcr_val,
             min_dcr=round(float(np.min(d1)), 4),
             nndr_mean=nndr_mean,
             exact_match_count=exact_matches,
-            reidentification_risk_pct=round(float(np.mean(d1 < 0.03) * 100.0), 2),
-            compliance_status="DP-Verified & Safe" if exact_matches == 0 else "Review Recommended",
+            reidentification_risk_pct=risk_pct,
+            privacy_summary=priv_summary,
+            mia_dcr_auc=mia_dcr_auc,
+            mia_disc_auc=mia_disc_auc,
+            mia_status=mia_status,
+            compliance_status=verdict,
         )
 
         stat_metrics = {
@@ -658,13 +769,16 @@ class EvaluationService:
             "",
             "---",
             "",
-            "## 1. Differential Privacy & Re-Identification Audit",
+            "## 1. Differential Privacy & Membership Inference Audit",
             f"- **DP-SGD Enabled:** `{priv.get('dp_enabled')}`",
-            f"- **Achieved Privacy Budget (ε, δ):** `({priv.get('achieved_epsilon')}, {priv.get('delta')})` (Target ε ≤ `{priv.get('target_epsilon')}`)",
+            f"- **Target Privacy Budget (ε, δ):** `(≤ {priv.get('target_epsilon')}, {priv.get('delta')})`",
+            f"- **Achieved Privacy Budget (ε):** `{priv.get('achieved_epsilon')}` (Budget Satisfied: `{priv.get('budget_satisfied')}`)",
             f"- **Mean Distance to Closest Record (DCR):** `{priv.get('mean_dcr')}` (Min DCR: `{priv.get('min_dcr')}`)",
             f"- **Nearest-Neighbor Distance Ratio (NNDR):** `{priv.get('nndr_mean')}`",
             f"- **Exact-Match Memorization Count:** `{priv.get('exact_match_count')}`",
-            f"- **Estimated Re-identification Risk:** `{priv.get('reidentification_risk_pct')}%`",
+            f"- **Distance Audit Note:** {priv.get('privacy_summary') or 'No exact matches found; DCR/NNDR within threshold'}",
+            f"- **Membership Inference Attack (DCR Threshold AUC):** `{priv.get('mia_dcr_auc') if priv.get('mia_dcr_auc') is not None else 'N/A'}` (0.50 = random guessing)",
+            f"- **Membership Inference Attack (Discriminator AUC):** `{priv.get('mia_disc_auc') if priv.get('mia_disc_auc') is not None else 'N/A'}` ({priv.get('mia_status', 'Not Evaluated')})",
             f"- **Compliance Verdict:** **{priv.get('compliance_status')}**",
             "",
             "## 2. Statistical Fidelity Metrics",
