@@ -29,7 +29,7 @@ export const ModelTrainingPage: React.FC = () => {
 
   // Form state
   const [datasetId, setDatasetId] = useState<string>('');
-  const [modelType, setModelType] = useState<'medgan' | 'xray_dcgan'>('medgan');
+  const [modelType, setModelType] = useState<'medgan' | 'ctgan' | 'tvae' | 'xray_dcgan'>('medgan');
   const [modelName, setModelName] = useState<string>('');
   const [targetColumn, setTargetColumn] = useState<string>('');
   const [epochs, setEpochs] = useState<number>(60);
@@ -104,7 +104,7 @@ export const ModelTrainingPage: React.FC = () => {
       dataset_id: datasetId,
       model_name: modelName.trim() || undefined,
       model_type: modelType,
-      target_column: modelType === 'medgan' ? (targetColumn.trim() || undefined) : undefined,
+      target_column: modelType !== 'xray_dcgan' ? (targetColumn.trim() || undefined) : undefined,
       epochs,
       batch_size: batchSize,
       latent_dim: latentDim,
@@ -316,10 +316,12 @@ export const ModelTrainingPage: React.FC = () => {
               <label className="block font-semibold text-slate-700 mb-1">Architecture</label>
               <select
                 value={modelType}
-                onChange={(e) => setModelType(e.target.value as 'medgan' | 'xray_dcgan')}
+                onChange={(e) => setModelType(e.target.value as 'medgan' | 'ctgan' | 'tvae' | 'xray_dcgan')}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-800"
               >
                 <option value="medgan">MedGAN (Autoencoder + GAN for EHR)</option>
+                <option value="ctgan">CTGAN Baseline (Non-DP Tabular)</option>
+                <option value="tvae">TVAE Baseline (Non-DP Tabular)</option>
                 <option value="xray_dcgan">Conditional X-Ray DCGAN (64x64)</option>
               </select>
             </div>
@@ -335,7 +337,7 @@ export const ModelTrainingPage: React.FC = () => {
               />
             </div>
 
-            {modelType === 'medgan' && (
+            {modelType !== 'xray_dcgan' && (
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
                   Target Column (For Conditional Class Training)
@@ -569,6 +571,15 @@ export const ModelTrainingPage: React.FC = () => {
                             );
                           })()}
                         </div>
+                        {(last.grad_norm_d !== undefined && last.grad_norm_d !== null) && (
+                          <div className="col-span-2 sm:col-span-5 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-600 flex flex-wrap gap-4">
+                            <span>||∇D||: {last.grad_norm_d}</span>
+                            <span>||∇G||: {last.grad_norm_g ?? '—'}</span>
+                            <span>σ_DP: {last.noise_multiplier ?? 0}</span>
+                            <span>Clip C: {last.clip_norm ?? '—'}</span>
+                            <span>LR: {last.lr ?? learningRate}</span>
+                          </div>
+                        )}
                       </>
                     );
                   })()}

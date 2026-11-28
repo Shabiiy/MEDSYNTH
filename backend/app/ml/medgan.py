@@ -4,7 +4,41 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
-from backend.app.services.inspection_service import _detect_identifier_columns
+from backend.app.services.inspection_service import (
+    BIOLOGICAL_ZERO_MISSING_COLS,
+    _detect_identifier_columns,
+)
+
+
+def postprocess_synthetic_dataframe(
+    syn_df: pd.DataFrame, train_df: pd.DataFrame, target_column: Optional[str] = None
+) -> pd.DataFrame:
+    """Clip synthetic numeric columns strictly to real Train [min, max] and round integer columns."""
+    out = syn_df.copy()
+    for col in out.columns:
+        if col not in train_df.columns or col == "synthetic_id":
+            continue
+        if pd.api.types.is_numeric_dtype(train_df[col]) and pd.api.types.is_numeric_dtype(out[col]):
+            real_vals = pd.to_numeric(train_df[col], errors="coerce")
+            if str(col).strip().lower() in BIOLOGICAL_ZERO_MISSING_COLS and real_vals.gt(0).any():
+                real_vals = real_vals.mask(real_vals == 0, np.nan)
+            real_valid = real_vals.dropna().to_numpy(dtype=np.float64)
+            if len(real_valid) == 0:
+                continue
+            r_min = float(np.min(real_valid))
+            r_max = float(np.max(real_valid))
+            clipped = np.clip(pd.to_numeric(out[col], errors="coerce").fillna(float(np.median(real_valid))).to_numpy(dtype=np.float64), r_min, r_max)
+            is_int = bool(np.all(np.isclose(real_valid, np.round(real_valid))))
+            if is_int:
+                out[col] = np.round(clipped).astype(int)
+            else:
+                out[col] = np.round(clipped, 4)
+    if target_column and target_column in out.columns and target_column in train_df.columns:
+        if pd.api.types.is_numeric_dtype(train_df[target_column]):
+            tv = pd.to_numeric(train_df[target_column], errors="coerce").dropna().to_numpy()
+            if len(tv) > 0 and np.all(np.isclose(tv, np.round(tv))):
+                out[target_column] = np.round(pd.to_numeric(out[target_column], errors="coerce").fillna(0)).astype(int)
+    return out
 
 
 @dataclass
@@ -15,22 +49,26 @@ class ColumnSpec:
     min_val: float = 0.0
     max_val: float = 1.0
     fill_val: float = 0.0
+    quantile_knots: List[float] = field(default_factory=list)
     categories: List[str] = field(default_factory=list)
     start_idx: int = 0
     end_idx: int = 0
 
 
 class TabularTransform:
-    """Fits strictly on Train split and transforms/inverse-transforms mixed clinical CSVs into [0, 1]."""
+    """Fits strictly on Train split and transforms/inverse-transforms mixed clinical CSVs via smooth quantiles into [0, 1]."""
 
-    def __init__(self, target_column: Optional[str] = None):
+    def __init__(self, target_column: Optional[str] = None, n_quantiles: int = 17):
         self.specs: List[ColumnSpec] = []
         self.input_dim: int = 0
         self.target_column: Optional[str] = target_column
         self.target_classes: List[str] = []
         self.dropped_id_cols: List[str] = []
+        self.n_quantiles: int = n_quantiles
 
-    def fit_transform(self, train_df: pd.DataFrame) -> Tuple[np.ndarray, Optional[np.ndarray]]:
+    def fit_transform(
+        self, train_df: pd.DataFrame, dp_quantile_sigma: float = 0.0
+    ) -> Tuple[np.ndarray, Optional[np.ndarray]]:
         id_cols = _detect_identifier_columns(train_df)
         self.dropped_id_cols = sorted(id_cols)
         work_df = train_df.drop(
@@ -52,6 +90,7 @@ class TabularTransform:
         self.specs = []
         arrays: List[np.ndarray] = []
         cursor = 0
+        rng_q = np.random.default_rng(42)
 
         for col in feature_df.columns:
             series = feature_df[col]
@@ -79,6 +118,9 @@ class TabularTransform:
 
             if pd.api.types.is_numeric_dtype(series):
                 numeric = pd.to_numeric(series, errors="coerce")
+                # Treat biologically invalid 0s as missing in PIMA-style clinical columns before computing Train stats
+                if col_name.strip().lower() in BIOLOGICAL_ZERO_MISSING_COLS and numeric.gt(0).any():
+                    numeric = numeric.mask(numeric == 0, np.nan)
                 fill_val = float(numeric.median()) if numeric.notna().any() else 0.0
                 numeric = numeric.fillna(fill_val)
                 arr = numeric.to_numpy(dtype=np.float32)
@@ -86,7 +128,16 @@ class TabularTransform:
                 c_min = float(np.min(arr))
                 c_max = float(np.max(arr))
                 span = (c_max - c_min) if (c_max - c_min) > 1e-8 else 1.0
-                normed = np.clip((arr - c_min) / span, 0.0, 1.0).reshape(-1, 1)
+
+                q_grid = np.linspace(0.0, 1.0, self.n_quantiles)
+                knots = np.quantile(arr, q_grid).astype(np.float64)
+                if dp_quantile_sigma > 0.0 and len(arr) > 4:
+                    noise_scale = (dp_quantile_sigma * span) / max(len(arr), 16)
+                    knots = np.clip(knots + rng_q.normal(0.0, noise_scale, size=len(knots)), c_min, c_max)
+                    knots = np.sort(knots)
+                knots_mono = knots + np.linspace(0.0, 1e-6 * span, len(knots))
+                normed = np.clip(np.interp(arr, knots_mono, q_grid), 0.0, 1.0).reshape(-1, 1)
+
                 self.specs.append(
                     ColumnSpec(
                         name=col_name,
@@ -95,11 +146,12 @@ class TabularTransform:
                         min_val=c_min,
                         max_val=c_max,
                         fill_val=fill_val,
+                        quantile_knots=[round(float(k), 6) for k in knots],
                         start_idx=cursor,
                         end_idx=cursor + 1,
                     )
                 )
-                arrays.append(normed)
+                arrays.append(normed.astype(np.float32))
                 cursor += 1
             else:
                 filled = series.fillna("Unknown").astype(str)
@@ -144,11 +196,20 @@ class TabularTransform:
 
             series = df[spec.name]
             if spec.kind == "numeric":
-                numeric = pd.to_numeric(series, errors="coerce").fillna(spec.fill_val)
+                numeric = pd.to_numeric(series, errors="coerce")
+                if spec.name.strip().lower() in BIOLOGICAL_ZERO_MISSING_COLS and spec.min_val > 0:
+                    numeric = numeric.mask(numeric == 0, np.nan)
+                numeric = numeric.fillna(spec.fill_val)
                 arr = numeric.to_numpy(dtype=np.float32)
                 span = (spec.max_val - spec.min_val) if (spec.max_val - spec.min_val) > 1e-8 else 1.0
-                normed = np.clip((arr - spec.min_val) / span, 0.0, 1.0).reshape(-1, 1)
-                arrays.append(normed)
+                if spec.quantile_knots and len(spec.quantile_knots) >= 2:
+                    knots = np.array(spec.quantile_knots, dtype=np.float64)
+                    q_grid = np.linspace(0.0, 1.0, len(knots))
+                    knots_mono = knots + np.linspace(0.0, 1e-6 * span, len(knots))
+                    normed = np.clip(np.interp(arr, knots_mono, q_grid), 0.0, 1.0).reshape(-1, 1)
+                else:
+                    normed = np.clip((arr - spec.min_val) / span, 0.0, 1.0).reshape(-1, 1)
+                arrays.append(normed.astype(np.float32))
             else:
                 filled = series.fillna("Unknown").astype(str)
                 cat_idx = {c: i for i, c in enumerate(spec.categories)}
@@ -166,8 +227,14 @@ class TabularTransform:
             block = matrix[:, spec.start_idx : spec.end_idx]
             if spec.kind == "numeric":
                 vals = np.clip(block[:, 0], 0.0, 1.0)
-                span = (spec.max_val - spec.min_val) if (spec.max_val - spec.min_val) > 1e-8 else 0.0
-                scaled = vals * span + spec.min_val
+                if spec.quantile_knots and len(spec.quantile_knots) >= 2:
+                    knots = np.array(spec.quantile_knots, dtype=np.float64)
+                    q_grid = np.linspace(0.0, 1.0, len(knots))
+                    scaled = np.interp(vals, q_grid, knots)
+                else:
+                    span = (spec.max_val - spec.min_val) if (spec.max_val - spec.min_val) > 1e-8 else 0.0
+                    scaled = vals * span + spec.min_val
+                scaled = np.clip(scaled, spec.min_val, spec.max_val)
                 if spec.is_integer:
                     scaled = np.round(scaled).astype(int)
                 else:
@@ -191,6 +258,7 @@ class TabularTransform:
             "target_column": self.target_column,
             "target_classes": self.target_classes,
             "dropped_id_cols": self.dropped_id_cols,
+            "n_quantiles": self.n_quantiles,
             "specs": [
                 {
                     "name": s.name,
@@ -199,6 +267,7 @@ class TabularTransform:
                     "min_val": s.min_val,
                     "max_val": s.max_val,
                     "fill_val": s.fill_val,
+                    "quantile_knots": s.quantile_knots,
                     "categories": s.categories,
                     "start_idx": s.start_idx,
                     "end_idx": s.end_idx,
@@ -209,7 +278,10 @@ class TabularTransform:
 
     @classmethod
     def from_state_dict(cls, state: Dict[str, Any]) -> "TabularTransform":
-        obj = cls(target_column=state.get("target_column"))
+        obj = cls(
+            target_column=state.get("target_column"),
+            n_quantiles=int(state.get("n_quantiles", 17)),
+        )
         obj.input_dim = int(state["input_dim"])
         obj.target_classes = list(state.get("target_classes", []))
         obj.dropped_id_cols = list(state.get("dropped_id_cols", []))
@@ -283,7 +355,7 @@ class MedGANGenerator(nn.Module):
 
 
 class MedGANDiscriminator(nn.Module):
-    """Class-conditioned discriminator with minibatch averaging."""
+    """Class-conditioned discriminator with minibatch averaging for dynamic adversarial signal."""
 
     def __init__(self, input_dim: int, num_classes: int = 0):
         super().__init__()
@@ -292,7 +364,6 @@ class MedGANDiscriminator(nn.Module):
         self.net = nn.Sequential(
             nn.Linear(in_features, 160),
             nn.LeakyReLU(0.2),
-            nn.Dropout(0.15),
             nn.Linear(160, 80),
             nn.LeakyReLU(0.2),
             nn.Linear(80, 1),

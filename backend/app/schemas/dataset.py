@@ -101,9 +101,13 @@ class PreprocessingRequest(BaseModel):
     selected_columns: Optional[List[str]] = None
     missing_value_strategy: str = Field(
         default="none",
-        description="Strategy: 'none', 'drop_rows', 'mean', 'median', 'mode', 'constant'"
+        description="Strategy: 'none', 'drop_rows', 'mean', 'median', 'impute_median', 'keep_with_indicator', 'mode', 'constant'"
     )
     missing_value_constant: Optional[Any] = None
+    treat_zero_as_missing: bool = Field(
+        default=True,
+        description="Treat biologically invalid 0 values (Glucose, BloodPressure, SkinThickness, Insulin, BMI) as missing"
+    )
     drop_duplicates: bool = Field(default=False, description="Remove duplicate rows")
     numeric_scaling: str = Field(
         default="none",

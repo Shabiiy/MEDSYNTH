@@ -149,3 +149,17 @@ async def get_epsilon_sweep():
     with csv_path.open("r", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     return {"available": True, "rows": rows}
+
+
+@router.get("/experiments/tabular-baselines")
+async def get_tabular_baselines():
+    import csv
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parent.parent.parent.parent
+    csv_path = repo_root / "results" / "tabular_baselines.csv"
+    if not csv_path.exists():
+        return {"available": False, "rows": []}
+    with csv_path.open("r", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    return {"available": True, "rows": rows}

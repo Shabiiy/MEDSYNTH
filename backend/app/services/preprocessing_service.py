@@ -8,7 +8,7 @@ from fastapi import HTTPException, status
 from backend.app.config import get_settings
 from backend.app.schemas.dataset import PreprocessingRequest, PreprocessingResult
 from backend.app.services.dataset_repository import dataset_repository
-from backend.app.services.inspection_service import inspection_service
+from backend.app.services.inspection_service import BIOLOGICAL_ZERO_MISSING_COLS, inspection_service
 
 
 class PreprocessingService:
@@ -68,26 +68,68 @@ class PreprocessingService:
                 df = df.drop_duplicates().reset_index(drop=True)
                 transformations_applied.append(f"Dropped {dup_count} duplicate rows")
 
-        # 3. Missing Value Handling
+        # 3. Biological Zero-as-Missing + Missing Value Handling
+        zero_missing_cols: List[str] = []
+        zero_masks: Dict[str, pd.Series] = {}
+        if request.treat_zero_as_missing:
+            for col in list(df.columns):
+                if (
+                    str(col).strip().lower() in BIOLOGICAL_ZERO_MISSING_COLS
+                    and pd.api.types.is_numeric_dtype(df[col])
+                ):
+                    zmask = pd.to_numeric(df[col], errors="coerce") == 0
+                    if zmask.any():
+                        zero_missing_cols.append(col)
+                        zero_masks[col] = zmask
+
         strategy = request.missing_value_strategy.lower()
+        if zero_missing_cols and strategy in ("median", "impute_median", "mean", "drop_rows", "constant"):
+            for col in zero_missing_cols:
+                df[col] = pd.to_numeric(df[col], errors="coerce").mask(zero_masks[col], float("nan"))
+            transformations_applied.append(
+                f"Flagged biologically invalid 0s as missing in {', '.join(zero_missing_cols)}"
+            )
+
         if strategy == "drop_rows":
             rows_before = len(df)
             df = df.dropna().reset_index(drop=True)
             dropped = rows_before - len(df)
-            transformations_applied.append(f"Dropped {dropped} rows with missing values")
-        elif strategy in ["mean", "median"]:
+            transformations_applied.append(f"Dropped {dropped} rows with missing / zero-missing values")
+        elif strategy in ["mean", "median", "impute_median"]:
+            use_mean = strategy == "mean"
+            strat_label = "mean" if use_mean else "median"
             for col in df.columns:
                 if pd.api.types.is_numeric_dtype(df[col]) and df[col].isna().any():
-                    if strategy == "mean":
-                        fill_val = float(df[col].mean())
-                    else:
-                        fill_val = float(df[col].median())
+                    fill_val = float(df[col].mean()) if use_mean else float(df[col].median())
                     df[col] = df[col].fillna(fill_val)
                     transformation_metadata["imputations"][col] = {
-                        "strategy": strategy,
-                        "value": round(fill_val, 4)
+                        "strategy": strat_label,
+                        "value": round(fill_val, 4),
+                        "zero_missing_treated": col in zero_missing_cols,
                     }
-            transformations_applied.append(f"Imputed missing numeric values using {strategy}")
+            transformations_applied.append(f"Imputed missing numeric values using {strat_label}")
+        elif strategy == "keep_with_indicator":
+            added_indicators: List[str] = []
+            for col in zero_missing_cols:
+                ind_col = f"{col}_was_zero"
+                df[ind_col] = zero_masks[col].astype(int)
+                added_indicators.append(ind_col)
+                transformation_metadata["imputations"][col] = {
+                    "strategy": "keep_with_indicator",
+                    "indicator_column": ind_col,
+                    "zero_count": int(zero_masks[col].sum()),
+                }
+            for col in list(df.columns):
+                if col not in added_indicators and df[col].isna().any():
+                    ind_col = f"{col}_was_na"
+                    df[ind_col] = df[col].isna().astype(int)
+                    added_indicators.append(ind_col)
+                    if pd.api.types.is_numeric_dtype(df[col]):
+                        df[col] = df[col].fillna(float(df[col].median()))
+            if added_indicators:
+                transformations_applied.append(
+                    f"Retained zero values with missingness indicators ({', '.join(added_indicators)})"
+                )
         elif strategy == "mode":
             for col in df.columns:
                 if df[col].isna().any():

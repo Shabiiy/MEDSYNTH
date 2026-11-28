@@ -67,9 +67,10 @@ export const DatasetLaboratoryPage: React.FC = () => {
   // Preprocessing state
   const [prepSelectedCols, setPrepSelectedCols] = useState<string[]>([]);
   const [prepMissingStrategy, setPrepMissingStrategy] = useState<
-    'none' | 'drop_rows' | 'mean' | 'median' | 'mode' | 'constant'
-  >('none');
+    'none' | 'drop_rows' | 'mean' | 'median' | 'impute_median' | 'keep_with_indicator' | 'mode' | 'constant'
+  >('median');
   const [prepConstantVal, setPrepConstantVal] = useState<string>('0');
+  const [prepTreatZeroMissing, setPrepTreatZeroMissing] = useState<boolean>(true);
   const [prepDropDuplicates, setPrepDropDuplicates] = useState<boolean>(false);
   const [prepScaling, setPrepScaling] = useState<'none' | 'minmax' | 'standard' | 'robust'>('none');
   const [prepEncoding, setPrepEncoding] = useState<'none' | 'onehot' | 'label'>('none');
@@ -225,6 +226,7 @@ export const DatasetLaboratoryPage: React.FC = () => {
       selected_columns: prepSelectedCols,
       missing_value_strategy: prepMissingStrategy,
       missing_value_constant: prepMissingStrategy === 'constant' ? prepConstantVal : undefined,
+      treat_zero_as_missing: prepTreatZeroMissing,
       drop_duplicates: prepDropDuplicates,
       numeric_scaling: prepScaling,
       categorical_encoding: prepEncoding,
@@ -1108,13 +1110,26 @@ export const DatasetLaboratoryPage: React.FC = () => {
                     onChange={(e) => setPrepMissingStrategy(e.target.value as any)}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs mb-2"
                   >
-                    <option value="none">Retain missing values as NaN</option>
-                    <option value="drop_rows">Drop rows with missing values</option>
+                    <option value="median">Impute with Median (Recommended for clinical zeros)</option>
+                    <option value="keep_with_indicator">Keep 0s + Add Missingness Indicator Column</option>
+                    <option value="drop_rows">Drop rows with missing / invalid-zero values</option>
                     <option value="mean">Impute with Column Mean (numeric only)</option>
-                    <option value="median">Impute with Column Median (numeric only)</option>
                     <option value="mode">Impute with Mode (most frequent value)</option>
                     <option value="constant">Impute with Constant Value</option>
+                    <option value="none">Retain missing values as NaN</option>
                   </select>
+                  <label className="flex items-center gap-2 mt-2 cursor-pointer text-[11px] text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={prepTreatZeroMissing}
+                      onChange={(e) => setPrepTreatZeroMissing(e.target.checked)}
+                      className="rounded text-teal-600 focus:ring-teal-500"
+                    />
+                    <span>Treat biological 0s (Glucose, BP, SkinThickness, Insulin, BMI) as missing</span>
+                  </label>
+                  <p className="text-[10px] text-slate-500 mt-1.5 leading-relaxed">
+                    Median imputation is preferred on small clinical cohorts (e.g. PIMA N=768) because row deletion drops ~49% of records due to missing Insulin.
+                  </p>
                   {prepMissingStrategy === 'constant' && (
                     <input
                       type="text"

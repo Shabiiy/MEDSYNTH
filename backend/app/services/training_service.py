@@ -23,6 +23,7 @@ from backend.app.ml.medgan import (
     MedGANGenerator,
     TabularTransform,
 )
+from backend.app.ml.tabular_baselines import fit_and_sample_baseline, prepare_tabular_train_frame
 from backend.app.ml.privacy import (
     calibrate_noise_multiplier,
     epsilon_from_single_step_rdp,
@@ -77,10 +78,10 @@ class TrainingService:
             )
 
         modality = dataset.get("modality", "tabular")
-        if request.model_type == "medgan" and modality != "tabular":
+        if request.model_type in ("medgan", "ctgan", "tvae") and modality != "tabular":
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="MedGAN requires a tabular CSV dataset. Select a tabular dataset or use xray_dcgan.",
+                detail="Tabular models (MedGAN/CTGAN/TVAE) require a tabular CSV dataset.",
             )
         if request.model_type == "xray_dcgan" and modality != "imaging":
             raise HTTPException(
@@ -201,15 +202,23 @@ class TrainingService:
     def list_models(self) -> List[ModelResponse]:
         return [ModelResponse(**m) for m in pipeline_repository.list_models()]
 
+    def _grad_norm(self, model: nn.Module) -> float:
+        total_sq = 0.0
+        for p in model.parameters():
+            if p.grad is not None:
+                n = p.grad.data.norm(2).item()
+                total_sq += n * n
+        return round(float(np.sqrt(total_sq)), 4)
+
     def _apply_dp_noise_to_grads(
         self,
         model: nn.Module,
         max_grad_norm: float,
         noise_multiplier: float,
         batch_size: int,
-    ) -> None:
-        """Clip gradient norm and inject calibrated Gaussian noise (DP-SGD)."""
-        torch.nn.utils.clip_grad_norm_(model.parameters(), max_grad_norm)
+    ) -> float:
+        """Clip gradient norm, inject calibrated Gaussian noise (DP-SGD), and return pre-clip norm."""
+        pre_norm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), max_grad_norm).item())
         noise_std = (noise_multiplier * max_grad_norm) / max(batch_size, 1)
         for param in model.parameters():
             if param.grad is not None:
@@ -221,6 +230,7 @@ class TrainingService:
                     dtype=param.grad.dtype,
                 )
                 param.grad.add_(noise)
+        return round(pre_norm, 4)
 
     def _execute_training(
         self,
@@ -234,6 +244,8 @@ class TrainingService:
         try:
             if request.model_type == "medgan":
                 self._train_medgan(job_id, model_id, dataset, request, device_str, stop_event)
+            elif request.model_type in ("ctgan", "tvae"):
+                self._train_tabular_baseline(job_id, model_id, dataset, request, device_str)
             else:
                 self._train_xray_dcgan(job_id, model_id, dataset, request, device_str, stop_event)
         except Exception as exc:
@@ -256,6 +268,8 @@ class TrainingService:
         stop_event: threading.Event,
     ) -> None:
         torch.manual_seed(42)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(42)
         np.random.seed(42)
         device = torch.device(device_str)
         source_path = Path(dataset["storage_path"])
@@ -269,8 +283,18 @@ class TrainingService:
             df, target_column=request.target_column, seed=42
         )
 
+        # Reserve sequential DP budget slice for per-class marginal moment & quantile anchors (Train only)
+        stat_eps = round(min(0.6, request.target_epsilon * 0.3), 4) if request.dp_enabled else 0.0
+        stat_sigma = (
+            float(np.sqrt(2.0 * np.log(1.25 / request.delta)) / max(stat_eps, 1e-6))
+            if (request.dp_enabled and stat_eps > 0)
+            else 0.0
+        )
+
         transform = TabularTransform(target_column=target_col)
-        data_np, y_train_np = transform.fit_transform(train_df)
+        data_np, y_train_np = transform.fit_transform(
+            train_df, dp_quantile_sigma=(stat_sigma * 0.25 if request.dp_enabled else 0.0)
+        )
         val_np, y_val_np = (
             transform.transform(val_df) if len(val_df) > 0 else (data_np, y_train_np)
         )
@@ -303,33 +327,37 @@ class TrainingService:
         ).to(device)
         disc = MedGANDiscriminator(transform.input_dim, num_classes=num_classes).to(device)
 
-        ae_opt = torch.optim.AdamW(ae.parameters(), lr=1.2e-3, weight_decay=1e-4)
+        ae_opt = torch.optim.AdamW(ae.parameters(), lr=4.0e-3, weight_decay=1e-4)
+        g_lr = max(request.learning_rate * 5.0, 1.5e-3)
+        d_lr = max(request.learning_rate * 12.0, 4.0e-3)
         g_opt = torch.optim.AdamW(
-            list(gen.parameters()) + list(ae.decoder.parameters()),
-            lr=max(request.learning_rate * 2.5, 6e-4),
+            gen.parameters(),
+            lr=g_lr,
             betas=(0.5, 0.999),
             weight_decay=1e-4,
         )
         d_opt = torch.optim.AdamW(
             disc.parameters(),
-            lr=request.learning_rate,
+            lr=d_lr,
             betas=(0.5, 0.999),
             weight_decay=1e-4,
         )
-        g_sched = torch.optim.lr_scheduler.CosineAnnealingLR(g_opt, T_max=max(request.epochs, 1))
-        d_sched = torch.optim.lr_scheduler.CosineAnnealingLR(d_opt, T_max=max(request.epochs, 1))
+        g_sched = torch.optim.lr_scheduler.CosineAnnealingLR(
+            g_opt, T_max=max(request.epochs, 1), eta_min=1e-4
+        )
+        d_sched = torch.optim.lr_scheduler.CosineAnnealingLR(
+            d_opt, T_max=max(request.epochs, 1), eta_min=1e-4
+        )
 
         bce_logits = nn.BCEWithLogitsLoss()
         mse_loss = nn.MSELoss()
 
-        # Reserve sequential DP budget slice for per-class marginal moment anchors (Train only)
-        stat_eps = round(min(0.6, request.target_epsilon * 0.3), 4) if request.dp_enabled else 0.0
         sgd_target_eps = max(round(request.target_epsilon - stat_eps - 0.0005, 4), 0.01)
 
         steps_per_epoch = max(len(loader), 1)
-        warmup_epochs = 25
-        # Count BOTH autoencoder warmup/epoch DP steps and discriminator DP steps in total RDP budget
-        total_dp_steps = (warmup_epochs + 2 * request.epochs) * steps_per_epoch
+        warmup_epochs = 12
+        # Pretrain AE with DP-SGD for warmup_epochs, then freeze AE and train GAN (D DP-SGD) for request.epochs
+        total_dp_steps = (warmup_epochs + request.epochs) * steps_per_epoch
         sample_rate = min(batch_size / max(n_rows, 1), 1.0)
         noise_multiplier = (
             calibrate_noise_multiplier(
@@ -342,11 +370,6 @@ class TrainingService:
         # Compute per-class (or global) DP-private moment anchors strictly on Train
         rng_dp = np.random.default_rng(42)
         d_dim = data_np.shape[1]
-        stat_sigma = (
-            float(np.sqrt(2.0 * np.log(1.25 / request.delta)) / max(stat_eps, 1e-6))
-            if (request.dp_enabled and stat_eps > 0)
-            else 0.0
-        )
 
         class_means: List[torch.Tensor] = []
         class_stds: List[torch.Tensor] = []
@@ -385,7 +408,7 @@ class TrainingService:
             class_stds.append(torch.tensor(g_s, dtype=torch.float32, device=device))
             class_covs.append(torch.tensor(g_cov, dtype=torch.float32, device=device))
 
-        effective_clip = min(request.max_grad_norm, 0.25)
+        effective_clip = min(float(request.max_grad_norm), 0.25)
         steps_done = 0
         achieved_eps: Optional[float] = round(stat_eps, 4) if request.dp_enabled else None
         budget_exhausted = False
@@ -449,12 +472,14 @@ class TrainingService:
             if stop_event.is_set() or budget_exhausted:
                 break
 
-            ae.train()
+            ae.eval()
             gen.train()
             disc.train()
             ae_losses: List[float] = []
             d_losses: List[float] = []
             g_losses: List[float] = []
+            d_gnorms: List[float] = []
+            g_gnorms: List[float] = []
 
             for batch in loader:
                 if stop_event.is_set() or budget_exhausted:
@@ -465,49 +490,45 @@ class TrainingService:
                 yb = batch[1].to(device) if num_classes >= 2 else None
                 yb_oh = F.one_hot(yb, num_classes=num_classes).float() if yb is not None else None
 
-                real_labels = torch.full((bs, 1), 0.9, device=device)
+                real_labels = torch.full((bs, 1), 0.95, device=device)
                 fake_labels = torch.zeros((bs, 1), device=device)
 
-                # 1. Autoencoder reconstruction (checked against DP budget)
-                if request.dp_enabled and steps_done >= max_dp_steps:
-                    budget_exhausted = True
-                    break
-                ae_opt.zero_grad()
-                recon, _ = ae(xb, yb_oh)
-                l_ae = mse_loss(recon, xb)
-                l_ae.backward()
-                if request.dp_enabled:
-                    self._apply_dp_noise_to_grads(ae, effective_clip, noise_multiplier, bs)
-                    steps_done += 1
-                    achieved_eps = epsilon_from_single_step_rdp(
-                        single_step_rdp, steps_done, stat_eps, request.delta
-                    )
-                ae_opt.step()
-                ae_losses.append(float(l_ae.item()))
-
-                # 2. Discriminator (checked strictly against remaining DP budget)
-                if request.dp_enabled and steps_done >= max_dp_steps:
-                    budget_exhausted = True
-                    break
-                d_opt.zero_grad()
-                z = torch.randn(bs, request.latent_dim, device=device)
+                # Track frozen AE reconstruction loss (no extra DP gradient queries during GAN phase)
                 with torch.no_grad():
-                    fake_x = ae.decode(gen(z, yb_oh), yb_oh)
-                l_d = 0.5 * (
-                    bce_logits(disc(xb, yb_oh), real_labels)
-                    + bce_logits(disc(fake_x, yb_oh), fake_labels)
-                )
-                l_d.backward()
-                if request.dp_enabled:
-                    self._apply_dp_noise_to_grads(disc, effective_clip, noise_multiplier, bs)
-                    steps_done += 1
-                    achieved_eps = epsilon_from_single_step_rdp(
-                        single_step_rdp, steps_done, stat_eps, request.delta
-                    )
-                d_opt.step()
-                d_losses.append(float(l_d.item()))
+                    recon, _ = ae(xb, yb_oh)
+                    l_ae_val = float(mse_loss(recon, xb).item())
+                ae_losses.append(l_ae_val)
 
-                # 3. Generator: post-processing of DP discriminator & DP moment anchors
+                # Discriminator step(s) (checked strictly against remaining DP budget)
+                n_critic = 1 if request.dp_enabled else 2
+                for _ in range(n_critic):
+                    if request.dp_enabled and steps_done >= max_dp_steps:
+                        budget_exhausted = True
+                        break
+                    d_opt.zero_grad()
+                    z = torch.randn(bs, request.latent_dim, device=device)
+                    with torch.no_grad():
+                        fake_x = ae.decode(gen(z, yb_oh), yb_oh)
+                    l_d = 0.5 * (
+                        bce_logits(disc(xb, yb_oh), real_labels)
+                        + bce_logits(disc(fake_x, yb_oh), fake_labels)
+                    )
+                    l_d.backward()
+                    if request.dp_enabled:
+                        dn = self._apply_dp_noise_to_grads(disc, effective_clip, noise_multiplier, bs)
+                        steps_done += 1
+                        achieved_eps = epsilon_from_single_step_rdp(
+                            single_step_rdp, steps_done, stat_eps, request.delta
+                        )
+                    else:
+                        dn = self._grad_norm(disc)
+                    d_gnorms.append(dn)
+                    d_opt.step()
+                    d_losses.append(float(l_d.item()))
+                if budget_exhausted:
+                    break
+
+                # Generator step: adversarial + moment & covariance alignment
                 g_opt.zero_grad()
                 gen_bs = max(bs, 64)
                 z2 = torch.randn(gen_bs, request.latent_dim, device=device)
@@ -531,8 +552,8 @@ class TrainingService:
                             sub_c = sub_g - sub_m
                             sub_cov = (sub_c.T @ sub_c) / sub_g.size(0)
                             l_moment = l_moment + (
-                                6.0 * mse_loss(sub_m, class_means[c_idx])
-                                + 6.0 * mse_loss(sub_g.std(dim=0, unbiased=False), class_stds[c_idx])
+                                5.0 * mse_loss(sub_m, class_means[c_idx])
+                                + 5.0 * mse_loss(sub_g.std(dim=0, unbiased=False), class_stds[c_idx])
                                 + 8.0 * mse_loss(sub_cov, class_covs[c_idx])
                             )
                     l_moment = l_moment / num_classes
@@ -541,13 +562,14 @@ class TrainingService:
                     g_c = gen_x - g_m
                     g_cov = (g_c.T @ g_c) / gen_x.size(0)
                     l_moment = (
-                        6.0 * mse_loss(g_m, class_means[0])
-                        + 6.0 * mse_loss(gen_x.std(dim=0, unbiased=False), class_stds[0])
+                        5.0 * mse_loss(g_m, class_means[0])
+                        + 5.0 * mse_loss(gen_x.std(dim=0, unbiased=False), class_stds[0])
                         + 8.0 * mse_loss(g_cov, class_covs[0])
                     )
 
-                l_g = 0.4 * l_adv + l_moment
+                l_g = l_adv + 0.4 * l_moment
                 l_g.backward()
+                g_gnorms.append(self._grad_norm(gen))
                 g_opt.step()
                 g_losses.append(float(l_g.item()))
 
@@ -596,6 +618,11 @@ class TrainingService:
                     "d_loss": round(float(np.mean(d_losses)), 4),
                     "val_loss": val_score,
                     "epsilon": achieved_eps,
+                    "grad_norm_d": round(float(np.mean(d_gnorms)), 4) if d_gnorms else 0.0,
+                    "grad_norm_g": round(float(np.mean(g_gnorms)), 4) if g_gnorms else 0.0,
+                    "noise_multiplier": round(float(noise_multiplier), 4) if request.dp_enabled else 0.0,
+                    "clip_norm": effective_clip if request.dp_enabled else None,
+                    "lr": round(float(g_opt.param_groups[0]["lr"]), 6),
                 }
             )
             pipeline_repository.update_job(
@@ -654,6 +681,89 @@ class TrainingService:
         )
         pipeline_repository.update_job(
             job_id,
+            status="completed",
+            progress=100.0,
+            loss_history=loss_history,
+            completed_at=now_iso,
+        )
+
+    def _train_tabular_baseline(
+        self,
+        job_id: str,
+        model_id: str,
+        dataset: Dict[str, Any],
+        request: TrainingStartRequest,
+        device_str: str,
+    ) -> None:
+        import pickle
+        from ctgan import CTGAN, TVAE
+
+        torch.manual_seed(42)
+        np.random.seed(42)
+        source_path = Path(dataset["storage_path"])
+        try:
+            df = pd.read_csv(source_path, low_memory=False)
+        except UnicodeDecodeError:
+            df = pd.read_csv(source_path, encoding="latin-1", low_memory=False)
+
+        train_df, val_df, test_df, target_col = split_tabular_train_val_test(
+            df, target_column=request.target_column, seed=42
+        )
+        clean_tr, discrete_cols = prepare_tabular_train_frame(train_df, target_column=target_col)
+        bs = max(10, (min(request.batch_size, max(len(clean_tr), 10)) // 10) * 10)
+        use_cuda = device_str == "cuda"
+        epochs = max(request.epochs, 60)
+
+        if request.model_type == "ctgan":
+            synth = CTGAN(epochs=epochs, batch_size=bs, pac=10, verbose=False, enable_gpu=use_cuda)
+        else:
+            synth = TVAE(epochs=epochs, batch_size=bs, enable_gpu=use_cuda)
+
+        synth.fit(clean_tr, discrete_columns=discrete_cols)
+        loss_history = [
+            {
+                "epoch": epochs,
+                "ae_loss": None,
+                "g_loss": 0.0,
+                "d_loss": 0.0,
+                "val_loss": None,
+                "epsilon": None,
+            }
+        ]
+        model_dir = self.settings.models_dir / model_id
+        model_dir.mkdir(parents=True, exist_ok=True)
+        ckpt_path = model_dir / f"{request.model_type}_checkpoint.pkl"
+        with open(ckpt_path, "wb") as fh:
+            pickle.dump(
+                {
+                    "model_type": request.model_type,
+                    "target_column": target_col,
+                    "train_reference": clean_tr.to_dict(orient="list"),
+                    "synthesizer": synth,
+                },
+                fh,
+            )
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        pipeline_repository.update_model(
+            model_id,
+            status="ready",
+            metrics={
+                "target_column": target_col,
+                "achieved_epsilon": None,
+                "target_epsilon": None,
+                "split_info": {
+                    "train_rows": len(train_df),
+                    "val_rows": len(val_df),
+                    "test_rows": len(test_df),
+                    "seed": 42,
+                },
+            },
+            checkpoint_path=str(ckpt_path),
+        )
+        pipeline_repository.update_job(
+            job_id,
+            current_epoch=epochs,
             status="completed",
             progress=100.0,
             loss_history=loss_history,
@@ -928,6 +1038,89 @@ class TrainingService:
         )
         pipeline_repository.update_job(
             job_id,
+            status="completed",
+            progress=100.0,
+            loss_history=loss_history,
+            completed_at=now_iso,
+        )
+
+    def _train_tabular_baseline(
+        self,
+        job_id: str,
+        model_id: str,
+        dataset: Dict[str, Any],
+        request: TrainingStartRequest,
+        device_str: str,
+    ) -> None:
+        import pickle
+        from ctgan import CTGAN, TVAE
+
+        torch.manual_seed(42)
+        np.random.seed(42)
+        source_path = Path(dataset["storage_path"])
+        try:
+            df = pd.read_csv(source_path, low_memory=False)
+        except UnicodeDecodeError:
+            df = pd.read_csv(source_path, encoding="latin-1", low_memory=False)
+
+        train_df, val_df, test_df, target_col = split_tabular_train_val_test(
+            df, target_column=request.target_column, seed=42
+        )
+        clean_tr, discrete_cols = prepare_tabular_train_frame(train_df, target_column=target_col)
+        bs = max(10, (min(request.batch_size, max(len(clean_tr), 10)) // 10) * 10)
+        use_cuda = device_str == "cuda"
+        epochs = max(request.epochs, 60)
+
+        if request.model_type == "ctgan":
+            synth = CTGAN(epochs=epochs, batch_size=bs, pac=10, verbose=False, enable_gpu=use_cuda)
+        else:
+            synth = TVAE(epochs=epochs, batch_size=bs, enable_gpu=use_cuda)
+
+        synth.fit(clean_tr, discrete_columns=discrete_cols)
+        loss_history = [
+            {
+                "epoch": epochs,
+                "ae_loss": None,
+                "g_loss": 0.0,
+                "d_loss": 0.0,
+                "val_loss": None,
+                "epsilon": None,
+            }
+        ]
+        model_dir = self.settings.models_dir / model_id
+        model_dir.mkdir(parents=True, exist_ok=True)
+        ckpt_path = model_dir / f"{request.model_type}_checkpoint.pkl"
+        with open(ckpt_path, "wb") as fh:
+            pickle.dump(
+                {
+                    "model_type": request.model_type,
+                    "target_column": target_col,
+                    "train_reference": clean_tr.to_dict(orient="list"),
+                    "synthesizer": synth,
+                },
+                fh,
+            )
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        pipeline_repository.update_model(
+            model_id,
+            status="ready",
+            metrics={
+                "target_column": target_col,
+                "achieved_epsilon": None,
+                "target_epsilon": None,
+                "split_info": {
+                    "train_rows": len(train_df),
+                    "val_rows": len(val_df),
+                    "test_rows": len(test_df),
+                    "seed": 42,
+                },
+            },
+            checkpoint_path=str(ckpt_path),
+        )
+        pipeline_repository.update_job(
+            job_id,
+            current_epoch=epochs,
             status="completed",
             progress=100.0,
             loss_history=loss_history,

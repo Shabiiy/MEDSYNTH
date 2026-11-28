@@ -24,6 +24,16 @@ _IDENTIFIER_SUFFIXES = ("_id", "_code", "_key", "_num", "_number", "_index")
 _IDENTIFIER_PREFIXES = ("id_",)
 _IDENTIFIER_EXACT = {"id", "index", "row_id", "rowid"}
 
+BIOLOGICAL_ZERO_MISSING_COLS = {
+    "glucose",
+    "bloodpressure",
+    "blood_pressure",
+    "skinthickness",
+    "skin_thickness",
+    "insulin",
+    "bmi",
+}
+
 CORRELATION_NOTE = (
     "Correlation measures linear association between pairs of features using pairwise-complete "
     "observations. Correlation does not imply causation."
@@ -86,9 +96,18 @@ class DatasetInspectionService:
         duplicate_rows = int(df.duplicated().sum()) if total_rows > 0 else 0
         duplicate_pct = round((duplicate_rows / total_rows * 100), 2) if total_rows > 0 else 0.0
 
-        # Total missing cells
+        # Total missing cells (NaNs + biologically invalid 0s in PIMA-style clinical columns)
         total_cells = total_rows * total_cols
-        total_missing = int(df.isna().sum().sum())
+        bio_zero_cols_mask: Dict[str, pd.Series] = {}
+        bio_zero_total = 0
+        for col_name in df.columns:
+            col_key = str(col_name).strip().lower()
+            if col_key in BIOLOGICAL_ZERO_MISSING_COLS and pd.api.types.is_numeric_dtype(df[col_name]):
+                zmask = pd.to_numeric(df[col_name], errors="coerce") == 0
+                bio_zero_cols_mask[str(col_name)] = zmask
+                bio_zero_total += int(zmask.sum())
+
+        total_missing = int(df.isna().sum().sum()) + bio_zero_total
         overall_missing_pct = round((total_missing / total_cells * 100), 2) if total_cells > 0 else 0.0
 
         columns_info: List[DatasetColumnInfo] = []
@@ -100,12 +119,30 @@ class DatasetInspectionService:
         for col_name in df.columns:
             series = df[col_name]
             inferred_type = self._infer_column_type(series)
-            missing_count = int(series.isna().sum())
+            zmask = bio_zero_cols_mask.get(str(col_name))
+            bio_zeros = int(zmask.sum()) if zmask is not None else 0
+            missing_count = int(series.isna().sum()) + bio_zeros
             missing_pct = round((missing_count / total_rows * 100), 2) if total_rows > 0 else 0.0
 
-            # Non-null values for statistics
-            valid_series = series.dropna()
+            # Exclude biological 0s from summary stats when column treats 0 as missing
+            eval_series = series.mask(zmask, np.nan) if (zmask is not None and bio_zeros > 0) else series
+            valid_series = eval_series.dropna()
             unique_count = int(valid_series.nunique())
+
+            if bio_zeros > 0:
+                bio_zero_pct = round((bio_zeros / total_rows * 100), 2) if total_rows > 0 else 0.0
+                warnings.append(
+                    DataQualityWarning(
+                        code="BIOLOGICAL_ZERO_MISSING",
+                        level="warning",
+                        column=str(col_name),
+                        message=(
+                            f"Column '{col_name}' contains {bio_zeros} zero values ({bio_zero_pct}%) "
+                            "that represent biologically invalid/missing clinical readings. "
+                            "Recommended handling: Impute with Median (or keep with missing indicator)."
+                        ),
+                    )
+                )
 
             # Sample values (first 5 unique non-null values, json serializable)
             sample_vals = [

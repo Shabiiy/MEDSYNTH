@@ -459,10 +459,10 @@ class EvaluationService:
                     disc.load_state_dict(ckpt["disc_state"])
                     disc.eval()
                     with torch.no_grad():
-                        y_tr_oh = torch.nn.functional.one_hot(torch.from_numpy(y_tr_t), num_classes=n_cls).float() if (n_cls >= 2 and y_tr_t is not None) else None
-                        y_te_oh = torch.nn.functional.one_hot(torch.from_numpy(y_te_t), num_classes=n_cls).float() if (n_cls >= 2 and y_te_t is not None) else None
-                        s_tr = torch.sigmoid(disc(torch.from_numpy(x_tr_t), y_tr_oh)).squeeze(1).numpy()
-                        s_te = torch.sigmoid(disc(torch.from_numpy(x_te_t), y_te_oh)).squeeze(1).numpy()
+                        y_tr_oh = torch.nn.functional.one_hot(torch.from_numpy(y_tr_t.copy()), num_classes=n_cls).float() if (n_cls >= 2 and y_tr_t is not None) else None
+                        y_te_oh = torch.nn.functional.one_hot(torch.from_numpy(y_te_t.copy()), num_classes=n_cls).float() if (n_cls >= 2 and y_te_t is not None) else None
+                        s_tr = torch.sigmoid(disc(torch.from_numpy(x_tr_t.copy()), y_tr_oh)).squeeze(1).numpy()
+                        s_te = torch.sigmoid(disc(torch.from_numpy(x_te_t.copy()), y_te_oh)).squeeze(1).numpy()
                     mia_disc_auc = compute_discriminator_mia_auc(s_tr, s_te)
             except Exception:
                 mia_disc_auc = None

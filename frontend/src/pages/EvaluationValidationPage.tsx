@@ -27,13 +27,15 @@ export const EvaluationValidationPage: React.FC = () => {
   const [targetColumn, setTargetColumn] = useState<string>('');
   const [activeEval, setActiveEval] = useState<EvaluationResponse | null>(null);
   const [activeRegime, setActiveRegime] = useState<RegimeKey>('tstr');
+  const [baselines, setBaselines] = useState<Record<string, string>[]>([]);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    const [cRes, eRes] = await Promise.all([
+    const [cRes, eRes, bRes] = await Promise.all([
       api.listGeneratedCohorts(),
       api.listEvaluations(),
+      api.getTabularBaselines(),
     ]);
     if (cRes.data) {
       setCohorts(cRes.data);
@@ -46,6 +48,9 @@ export const EvaluationValidationPage: React.FC = () => {
       if (eRes.data.length > 0 && !activeEval) {
         setActiveEval(eRes.data[0]);
       }
+    }
+    if (bRes.data?.available) {
+      setBaselines(bRes.data.rows);
     }
   }, [selectedCohortId, activeEval]);
 
@@ -535,6 +540,47 @@ export const EvaluationValidationPage: React.FC = () => {
                             </span>
                           )}
                         </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Tabular Generative Baselines Comparison (MedGAN vs CTGAN vs TVAE) */}
+          {activeEval.modality === 'tabular' && baselines.length > 0 && (
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+              <h3 className="text-sm font-bold text-slate-900 mb-1">
+                Generative Synthesizer Baselines (PIMA Diabetes Benchmark, Seed 42)
+              </h3>
+              <p className="text-xs text-slate-500 mb-3">
+                Direct comparison of Non-DP MedGAN, DP-MedGAN (ε ≤ 3.0), CTGAN, and TVAE from{' '}
+                <code className="font-mono">/results/tabular_baselines.csv</code>
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">Synthesizer</th>
+                      <th className="px-3 py-2 font-semibold">Privacy (ε)</th>
+                      <th className="px-3 py-2 font-semibold">TSTR Acc</th>
+                      <th className="px-3 py-2 font-semibold">TSTR AUC</th>
+                      <th className="px-3 py-2 font-semibold">KS Pass Rate</th>
+                      <th className="px-3 py-2 font-semibold">Corr MAE</th>
+                      <th className="px-3 py-2 font-semibold">D-Loss Std</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
+                    {baselines.map((row) => (
+                      <tr key={row.model}>
+                        <td className="px-3 py-2 font-sans font-semibold text-slate-800">{row.model}</td>
+                        <td className="px-3 py-2 text-teal-700">{row.epsilon_achieved}</td>
+                        <td className="px-3 py-2 font-bold">{(parseFloat(row.tstr_accuracy || '0') * 100).toFixed(2)}%</td>
+                        <td className="px-3 py-2">{row.tstr_auc}</td>
+                        <td className="px-3 py-2">{row.ks_pass_rate_pct}%</td>
+                        <td className="px-3 py-2">{row.correlation_mae}</td>
+                        <td className="px-3 py-2">{row.d_loss_std}</td>
                       </tr>
                     ))}
                   </tbody>

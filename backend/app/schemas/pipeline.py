@@ -13,7 +13,7 @@ class RuntimeInfoResponse(BaseModel):
 class TrainingStartRequest(BaseModel):
     dataset_id: str
     model_name: Optional[str] = None
-    model_type: Literal["medgan", "xray_dcgan"] = "medgan"
+    model_type: Literal["medgan", "ctgan", "tvae", "xray_dcgan"] = "medgan"
     target_column: Optional[str] = None
     epochs: int = Field(default=60, ge=5, le=300)
     batch_size: int = Field(default=32, ge=4, le=256)
@@ -32,6 +32,11 @@ class EpochLossPoint(BaseModel):
     d_loss: float
     val_loss: Optional[float] = None
     epsilon: Optional[float] = None
+    grad_norm_d: Optional[float] = None
+    grad_norm_g: Optional[float] = None
+    noise_multiplier: Optional[float] = None
+    clip_norm: Optional[float] = None
+    lr: Optional[float] = None
 
 
 class TrainingJobResponse(BaseModel):

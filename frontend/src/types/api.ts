@@ -130,8 +130,17 @@ export interface DatasetDetailResponse {
 
 export interface PreprocessingRequest {
   selected_columns?: string[];
-  missing_value_strategy: 'none' | 'drop_rows' | 'mean' | 'median' | 'mode' | 'constant';
+  missing_value_strategy:
+    | 'none'
+    | 'drop_rows'
+    | 'mean'
+    | 'median'
+    | 'impute_median'
+    | 'keep_with_indicator'
+    | 'mode'
+    | 'constant';
   missing_value_constant?: any;
+  treat_zero_as_missing?: boolean;
   drop_duplicates: boolean;
   numeric_scaling: 'none' | 'minmax' | 'standard' | 'robust';
   scaling_columns?: string[];
@@ -165,7 +174,7 @@ export interface RuntimeInfoResponse {
 export interface TrainingStartRequest {
   dataset_id: string;
   model_name?: string;
-  model_type: 'medgan' | 'xray_dcgan';
+  model_type: 'medgan' | 'ctgan' | 'tvae' | 'xray_dcgan';
   target_column?: string;
   epochs: number;
   batch_size: number;
@@ -184,6 +193,11 @@ export interface EpochLossPoint {
   d_loss: number;
   val_loss?: number | null;
   epsilon: number | null;
+  grad_norm_d?: number | null;
+  grad_norm_g?: number | null;
+  noise_multiplier?: number | null;
+  clip_norm?: number | null;
+  lr?: number | null;
 }
 
 export interface TrainingJobResponse {

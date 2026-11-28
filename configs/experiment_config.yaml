@@ -5,7 +5,7 @@ tabular:
   pima_dataset: real_datasets/pima_indians_diabetes.csv
   ehr_rows: 400
   epochs: 80
-  batch_size: 32
+  batch_size: 64
   latent_dim: 64
   learning_rate: 0.0003
   delta: 1.0e-5

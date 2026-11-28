@@ -12,7 +12,12 @@ import torch
 import torch.nn.functional as F
 
 from backend.app.config import get_settings
-from backend.app.ml.medgan import MedGANAutoencoder, MedGANGenerator, TabularTransform
+from backend.app.ml.medgan import (
+    MedGANAutoencoder,
+    MedGANGenerator,
+    TabularTransform,
+    postprocess_synthetic_dataframe,
+)
 from backend.app.ml.xray_gan import LegacyXRayGenerator, XRAY_CLASSES, XRayGenerator
 from backend.app.schemas.pipeline import (
     GenerateCohortRequest,
@@ -48,7 +53,10 @@ class GenerationService:
                 detail="Trained model checkpoint file is missing on disk.",
             )
 
-        ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+        if model["model_type"] in ("ctgan", "tvae"):
+            ckpt = {}
+        else:
+            ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
         cohort_id = f"syn_{uuid.uuid4().hex[:10]}"
         cohort_dir = self.settings.generated_dir / cohort_id
         cohort_dir.mkdir(parents=True, exist_ok=True)
@@ -97,6 +105,23 @@ class GenerationService:
                     synth_tensor = ae.decode(gen(z)).numpy()
 
             synth_df = transform.inverse_transform(synth_tensor, y_indices=y_indices)
+            synth_df.insert(0, "synthetic_id", [f"SYN_{i + 1:05d}" for i in range(len(synth_df))])
+            out_csv = cohort_dir / "synthetic_cohort.csv"
+            synth_df.to_csv(out_csv, index=False)
+            storage_path = str(out_csv)
+            file_size = out_csv.stat().st_size
+            params = {"sample_count": request.sample_count, "columns": list(synth_df.columns)}
+        elif model["model_type"] in ("ctgan", "tvae"):
+            import pickle
+
+            with open(ckpt_path, "rb") as fh:
+                bundle = pickle.load(fh)
+            synth_obj = bundle["synthesizer"]
+            train_ref = pd.DataFrame(bundle["train_reference"])
+            raw_syn = synth_obj.sample(request.sample_count)
+            synth_df = postprocess_synthetic_dataframe(
+                raw_syn, train_ref, target_column=bundle.get("target_column")
+            )
             synth_df.insert(0, "synthetic_id", [f"SYN_{i + 1:05d}" for i in range(len(synth_df))])
             out_csv = cohort_dir / "synthetic_cohort.csv"
             synth_df.to_csv(out_csv, index=False)

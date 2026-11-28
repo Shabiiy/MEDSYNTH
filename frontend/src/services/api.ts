@@ -407,6 +407,12 @@ export class ApiClient {
       '/api/experiments/epsilon-sweep'
     );
   }
+
+  async getTabularBaselines() {
+    return this.requestJson<{ available: boolean; rows: Record<string, string>[] }>(
+      '/api/experiments/tabular-baselines'
+    );
+  }
 }
 
 export const api = new ApiClient();
