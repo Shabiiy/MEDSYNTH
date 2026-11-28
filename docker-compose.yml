@@ -3,14 +3,46 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
+      args:
+        TORCH_INDEX_URL: https://download.pytorch.org/whl/cpu
     ports:
       - "8000:8000"
     environment:
       - HOST=0.0.0.0
       - PORT=8000
+      - DEVICE=auto
       - ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000
     volumes:
       - ./backend/storage:/app/backend/storage
+      - ./results:/app/results
+      - ./configs:/app/configs
+
+  # Optional NVIDIA CUDA GPU backend: docker compose --profile gpu up backend-gpu frontend
+  backend-gpu:
+    profiles: ["gpu"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        TORCH_INDEX_URL: https://download.pytorch.org/whl/cu124
+    ports:
+      - "8000:8000"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+      - DEVICE=auto
+      - ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000
+    volumes:
+      - ./backend/storage:/app/backend/storage
+      - ./results:/app/results
+      - ./configs:/app/configs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
 
   frontend:
     build:

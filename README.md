@@ -1,137 +1,120 @@
-# MedSynth: Privacy-Preserving Generative Framework for Synthetic Medical Data Augmentation
+# MedSynth: Privacy-Preserving Generative Framework for Synthetic Medical Data
 
-[![FastAPI](https://img.shields.io/badge/Backend-FastAPI_0.115+-009688.svg?logo=fastapi)](https://fastapi.tiangolo.com)
+[![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688.svg?logo=fastapi)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/Frontend-React_19_TypeScript-61DAFB.svg?logo=react)](https://react.dev)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-CSS_v4-38B2AC.svg?logo=tailwindcss)](https://tailwindcss.com)
-[![Python](https://img.shields.io/badge/Python-3.14-3776AB.svg?logo=python)](https://python.org)
-[![Status](https://img.shields.io/badge/Phase-I_Foundation-emerald.svg)]()
+[![PyTorch](https://img.shields.io/badge/PyTorch-CPU_%2B_Auto_CUDA-EE4C2C.svg?logo=pytorch)](https://pytorch.org)
+[![Privacy](https://img.shields.io/badge/Privacy-R%C3%A9nyi_DP--SGD-0F766E.svg)]()
 
-> **Project Reference:** Visvesvaraya Technological University (VTU) B.E. in Artificial Intelligence & Machine Learning.  
-> Based on the project specification in `Projectmain(1).pdf`.
+> **Project Reference:** Visvesvaraya Technological University (VTU) B.E. Final-Year Project in Artificial Intelligence & Machine Learning.
 
 ---
 
-## 1. Overview
+## 1. Scope & Capabilities
 
-**MedSynth** addresses the critical *Healthcare Data Privacy Paradox*: while state-of-the-art clinical AI models require vast datasets to generalize, strict legal privacy mandates (HIPAA, GDPR) create &ldquo;data silos&rdquo; that inhibit cross-institutional research and clinical collaboration.
+**MedSynth** is an end-to-end privacy-preserving synthetic medical data engine (FastAPI backend on `127.0.0.1:8000` + React/TypeScript web dashboard) designed to generate shareable patient cohorts while mitigating memorization and membership inference risk:
 
-Rather than relying on vulnerable heuristic anonymization (which remains prone to high-dimensional linkage and re-identification attacks), MedSynth learns the underlying mathematical distributions of real patient records to generate synthetic **&ldquo;digital twins&rdquo;** with provable **Differential Privacy (DP)** mathematical guarantees.
-
-### Core Capabilities
-- **Tabular Clinical Data (EHR):** MedGAN architecture pairing GANs with autoencoders to preserve complex correlations across discrete variables (medications, ICD diagnosis codes, laboratory measurements).
-- **Medical Imaging:** Latent Diffusion models (RoentGen architecture) for conditional text-to-radiograph synthesis (e.g. chest X-rays for rare pathologies).
-- **Mathematical Privacy:** Bounded Differential Privacy ($(\epsilon, \delta)$-DP) via DP-SGD gradient clipping and calibrated Gaussian noise injection.
-- **Clinical Utility Benchmarking:** Quantitative evaluation using Fréchet Inception Distance (FID), Structural Similarity Index (SSIM), and two-sample Kolmogorov–Smirnov (KS) tests.
+- **Tabular EHR Synthesis (`MedGAN` + `CTGAN` / `TVAE` Baselines):** Autoencoder-paired conditional GAN with 17-knot smooth quantile transforms, biological-zero missingness auditing (`Glucose`, `BloodPressure`, `SkinThickness`, `Insulin`, `BMI`), post-processing bounds/integer rounding, and side-by-side CTGAN & TVAE benchmarking.
+- **Medical Imaging Synthesis (`XRayDCGAN`):** Conditional ICNR-initialized PixelShuffle + Replicate-Conv Generator paired with a Spectral-Normalized Projection & Auxiliary-Classifier Discriminator for 64×64 chest radiographs (`Normal`, `Pneumonia`, `Effusion`).
+  - *Dataset Honesty Disclosure:* When real public Kaggle/NIH chest X-ray datasets are not uploaded via `.zip`, the built-in imaging benchmark uses a **Simulated Phantom Chest X-Ray Benchmark** (explicitly labeled across UI & reports).
+- **Strict Differential Privacy (`DP-SGD`):** Analytical Rényi DP accounting with conservative pre-step stopping so **`achieved_epsilon <= target_epsilon`** strictly holds without budget overruns.
+- **Privacy & Statistical Rigor:** DCR/NNDR distance checks, DCR-threshold & Discriminator Membership Inference Attack (MIA) AUCs, two-sample KS tests with Benjamini–Hochberg FDR correction, empirical 1-Wasserstein distance, categorical Jensen–Shannon divergence, Classifier Two-Sample Tests (C2ST), multi-seed imaging bootstrap 95% confidence intervals, and an interactive **Blind Real-vs-Synthetic Reader Test**.
 
 ---
 
-## 2. Project Architecture
+## 2. System Architecture
 
-```
-medsynth/
-├── backend/
-│   ├── app/
-│   │   ├── api/             # FastAPI modular endpoints
-│   │   │   ├── health.py    # Health check & system diagnostics
-│   │   │   ├── dashboard.py # Live summary telemetry
-│   │   │   └── router.py    # Aggregated /api router
-│   │   ├── schemas/         # Pydantic validation schemas
-│   │   ├── services/        # Business logic & telemetry services
-│   │   ├── config.py        # Settings via pydantic-settings
-│   │   └── main.py          # Application entry point & CORS configuration
-│   ├── storage/             # Isolated local storage directories
-│   │   ├── datasets/        # Seed clinical records (EHR & X-ray)
-│   │   ├── generated/       # Exported synthetic cohorts
-│   │   └── models/          # Trained generator checkpoints
-│   ├── tests/               # Pytest suite
-│   ├── .venv/               # Python virtual environment
-│   └── requirements.txt     # Backend dependencies
-├── frontend/
-│   ├── src/
-│   │   ├── components/      # Reusable UI components (Sidebar, TopNavbar, MetricCard, etc.)
-│   │   ├── layouts/         # Dashboard layout wrapper
-│   │   ├── pages/           # All 9 module views
-│   │   ├── services/        # Typed API client with auto-reconnect
-│   │   └── types/           # TypeScript interfaces for API & Navigation
-│   ├── package.json
-│   ├── vite.config.ts
-│   └── tsconfig.json
-├── .env.example
-├── .gitignore
-└── README.md
+```mermaid
+flowchart LR
+    U[Clinician / Researcher Dashboard\nReact + TypeScript :5173] -->|REST JSON| API[FastAPI Backend :8000]
+    API --> DS[Dataset Lab & Biological-Zero Audit\n60/20/20 Stratified Split]
+    DS --> TR[Generative Trainers\nMedGAN / CTGAN / TVAE / XRayDCGAN]
+    TR -->|Optional DP-SGD| RDP[Renyi DP Accountant\nachieved_eps <= target_eps]
+    TR --> GEN[Synthetic Cohort Generator\nClip + Round Post-Processing]
+    GEN --> EV[Evaluation & Validation Engine\nKS + BH FDR, Wasserstein, JSD, C2ST\nTRTR/TSTR/Aug, NN-SSIM, FID, MS-SSIM]
+    GEN --> PRV[Privacy & MIA Auditor\nDCR, NNDR, DCR-MIA AUC, Disc-MIA AUC]
+    GEN --> BT[Blind Reader Test\nShuffled Real vs Synthetic Panel]
+    EV --> RPT[Audit Report Exporter\nFormatted Tables, CSV, Print/PDF]
 ```
 
 ---
 
-## 3. Quick Start Guide
+## 3. Setup & Deployment
 
-### Prerequisites
-- **Python**: 3.10+ (Verified on Python 3.14)
-- **Node.js**: v20+ (Verified on Node.js v24.18.0 with npm 11.16.0)
+### Option A: Local Setup (Windows / Linux / macOS)
 
-### 3.1 Backend Setup & Execution
-
-1. Navigate to the backend directory and activate the virtual environment:
+1. **Backend (`backend/.venv`):**
    ```bash
-   cd backend
-   # Windows:
-   .venv\Scripts\activate
+   python -m venv backend/.venv
+   # Windows PowerShell:
+   .\backend\.venv\Scripts\Activate.ps1
    # Linux/macOS:
-   source .venv/bin/activate
-   ```
+   source backend/.venv/bin/activate
 
-2. Install dependencies (already installed in `.venv`):
+   pip install -r backend/requirements.txt
+   ```
+2. **Start FastAPI Server:**
    ```bash
-   pip install -r requirements.txt
+   uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
    ```
-
-3. Run the development server:
-   ```bash
-   uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
-   ```
-
-4. Run tests:
-   ```bash
-   pytest tests
-   ```
-
-- **Backend API URL:** [http://127.0.0.1:8000](http://127.0.0.1:8000)
-- **Interactive Swagger Docs:** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-- **Health Check Endpoint:** [http://127.0.0.1:8000/api/health](http://127.0.0.1:8000/api/health)
-- **Dashboard Summary Endpoint:** [http://127.0.0.1:8000/api/dashboard/summary](http://127.0.0.1:8000/api/dashboard/summary)
-
----
-
-### 3.2 Frontend Setup & Execution
-
-1. Navigate to the frontend directory:
+3. **Frontend (`frontend/`):**
    ```bash
    cd frontend
-   ```
-
-2. Install dependencies (if not already installed):
-   ```bash
    npm install
-   ```
-
-3. Start the Vite development server:
-   ```bash
    npm run dev
    ```
+   Open [http://localhost:5173](http://localhost:5173).
 
-4. Build for production:
-   ```bash
-   npm run build
-   ```
+### Option B: Docker Compose (CPU & Optional NVIDIA GPU)
 
-- **Frontend URL:** [http://localhost:5173](http://localhost:5173)
+- **CPU Deployment:**
+  ```bash
+  docker compose up --build backend frontend
+  ```
+- **NVIDIA GPU Deployment (`nvidia-container-toolkit` required):**
+  ```bash
+  docker compose --profile gpu up --build backend-gpu frontend
+  ```
 
 ---
 
-## 4. Verification & Testing Status
+## 4. Reproducing All Experiments
 
-- [x] Backend test suite passed: `backend/tests/test_health.py` & `backend/tests/test_dashboard.py` (2 passed in 0.13s).
-- [x] Frontend TypeScript compilation and production bundle build verified with zero errors (`tsc -b && vite build`).
-- [x] CORS origin configured for `http://localhost:5173` and `http://127.0.0.1:5173`.
-- [x] Live connection state indicator with automatic telemetry polling and latency calculation.
-- [x] All 9 research navigation modules established with honest empty states and Phase-I specification blueprints.
+All experiments use deterministic seeds from [`configs/experiment_config.yaml`](configs/experiment_config.yaml) and auto-select CUDA when available (CPU fallback supported everywhere):
+
+```bash
+# 1. Privacy-utility epsilon-sweep across Tabular PIMA & Imaging (saves results/epsilon_sweep.csv & .png)
+python -u scripts/run_epsilon_sweep.py
+
+# 2. Tabular PIMA baselines: MedGAN (No-DP), MedGAN (DP <= 3.0), CTGAN, TVAE (saves results/tabular_baselines.csv & medgan_dynamics.png)
+python -u scripts/run_tabular_baselines.py
+
+# 3. Enlarged 5-seed chest X-ray benchmark (300 held-out test images, 100/class) with 95% bootstrap CIs
+python -u scripts/run_imaging_multiseed.py
+
+# 4. Full unit & integration pytest suite
+pytest -q
+```
+
+---
+
+## 5. Experimental Results Summary
+
+### 5.1 PIMA Indians Diabetes (`real_datasets/pima_indians_diabetes.csv`, Seed 42, Zero-Leakage 60/20/20 Split)
+
+| Model Configuration | Privacy (ε) | TSTR Accuracy | TSTR ROC-AUC | KS Pass Rate | Corr MAE | D-Loss Std |
+|---|---:|---:|---:|---:|---:|---:|
+| **MedGAN (No-DP)** | Unbounded | **74.03%** | **0.8057** | **55.6%** | **0.0750** | 0.0100 |
+| **MedGAN (DP ≤ 3.0)** | `2.9995` | 68.18% | 0.7665 | 11.1% | 0.3674 | 0.0037 |
+| **CTGAN (Baseline)** | Unbounded | 69.48% | 0.7537 | 0.0% | 0.1434 | — |
+| **TVAE (Baseline)** | Unbounded | 68.18% | 0.7452 | 11.1% | **0.0674** | — |
+
+*Real baseline TRTR accuracy: `75.32%`.* Note the documented DP privacy–utility trade-off: adding calibrated Gaussian gradient noise (`ε ≤ 3.0`) protects individual membership (`DCR-MIA AUC = 0.5186–0.5548`, near random 0.50 guessing) at the cost of higher feature correlation drift (`Corr MAE 0.3674 vs 0.0750`).
+
+### 5.2 Chest X-Ray 5-Seed Benchmark (**Simulated Phantom Benchmark**, `N_test = 300`, 100/class)
+
+| Configuration | Regime | Achieved ε | Test Accuracy (Mean ± Std) | 95% Bootstrap CI | ROC-AUC | NN-SSIM | Intra MS-SSIM |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `XRay-DCGAN (No-DP)` | TRTR | No-DP | 100.00% ± 0.00% | [100.0%, 100.0%] | 1.0000 | — | — |
+| `XRay-DCGAN (No-DP)` | **TSTR** | No-DP | **92.13% ± 4.91%** | [87.27%, 96.07%] | 0.9869 | 0.8273 | 0.9573 |
+| `XRay-DCGAN (DP <= 3.0)` | **TSTR** | `2.9995` | **82.40% ± 9.96%** | [73.80%, 91.86%] | 0.9748 | 0.8276 | 0.9635 |
+| `XRay-DCGAN (DP <= 3.0)` | Augmented | `2.9995` | 100.00% ± 0.00% | [100.0%, 100.0%] | 1.0000 | — | — |
