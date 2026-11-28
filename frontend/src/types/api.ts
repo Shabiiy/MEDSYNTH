@@ -264,11 +264,64 @@ export interface KSColumnResult {
   column: string;
   ks_statistic: number;
   p_value: number;
+  p_value_bh?: number;
+  wasserstein_distance?: number;
   passed: boolean;
+  passed_bh?: boolean;
   real_mean: number;
   synthetic_mean: number;
   real_std: number;
   synthetic_std: number;
+}
+
+export interface BlindTestItem {
+  item_id: string;
+  index: number;
+  pathology_label: string;
+  url: string;
+}
+
+export interface BlindTestSampleResponse {
+  available: boolean;
+  reason?: string;
+  session_id?: string;
+  cohort_id?: string;
+  cohort_name?: string;
+  is_simulated_phantom?: boolean;
+  total_items?: number;
+  items: BlindTestItem[];
+  cohorts: { id: string; name: string }[];
+  history?: {
+    session_id: string;
+    cohort_name: string;
+    correct: number;
+    total: number;
+    accuracy_pct: number;
+    synthetic_mistaken_as_real_pct: number;
+    verdict: string;
+  }[];
+}
+
+export interface BlindTestSubmitResponse {
+  session_id: string;
+  cohort_id: string;
+  cohort_name: string;
+  is_simulated_phantom: boolean;
+  correct: number;
+  total: number;
+  accuracy: number;
+  accuracy_pct: number;
+  synthetic_mistaken_as_real_pct: number;
+  real_mistaken_as_synthetic_pct: number;
+  verdict: string;
+  breakdown: {
+    index: number;
+    item_id: string;
+    pathology: string;
+    true_source: string;
+    reader_guess: string;
+    correct: boolean;
+  }[];
 }
 
 export interface PrivacyAuditMetrics {

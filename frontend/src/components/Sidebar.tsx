@@ -11,6 +11,7 @@ import {
   Settings as SettingsIcon,
   Activity,
   HeartPulse,
+  Eye,
 } from 'lucide-react';
 import type { NavigationTab } from '../types/navigation';
 import type { ConnectionState } from '../types/api';
@@ -34,6 +35,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'synthetic-generation', label: 'Synthetic Generation', icon: Sparkles, section: 'AI PIPELINE' },
   { id: 'model-training', label: 'Model Training', icon: Cpu, section: 'AI PIPELINE' },
   { id: 'evaluation-validation', label: 'Evaluation & Validation', icon: BarChart3, section: 'AI PIPELINE' },
+  { id: 'blind-test', label: 'Blind Reader Test', icon: Eye, section: 'AI PIPELINE' },
   { id: 'privacy-analysis', label: 'Privacy Analysis', icon: ShieldCheck, section: 'GOVERNANCE & OUTPUT' },
   { id: 'generated-datasets', label: 'Generated Datasets', icon: FolderArchive, section: 'GOVERNANCE & OUTPUT' },
   { id: 'reports', label: 'Reports', icon: FileText, section: 'GOVERNANCE & OUTPUT' },

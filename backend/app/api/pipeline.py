@@ -1,6 +1,7 @@
-from typing import List
+from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, status
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 from backend.app.schemas.pipeline import (
     EvaluationRequest,
     EvaluationResponse,
@@ -14,6 +15,7 @@ from backend.app.schemas.pipeline import (
     TrainingJobResponse,
     TrainingStartRequest,
 )
+from backend.app.services.blind_test_service import blind_test_service
 from backend.app.services.evaluation_service import evaluation_service
 from backend.app.services.generation_service import generation_service
 from backend.app.services.training_service import training_service
@@ -186,3 +188,31 @@ async def get_imaging_multiseed():
         else None
     )
     return {"available": True, "rows": rows, "summary": summary}
+
+
+class BlindTestAnswerItem(BaseModel):
+    item_id: str
+    guess: str
+
+
+class BlindTestSubmitRequest(BaseModel):
+    session_id: str
+    answers: List[BlindTestAnswerItem]
+
+
+@router.get("/blind-test/sample")
+async def get_blind_test_sample(cohort_id: Optional[str] = None, count: int = 12) -> Dict[str, Any]:
+    return blind_test_service.create_sample(cohort_id=cohort_id, count=count)
+
+
+@router.get("/blind-test/image/{session_id}/{item_id}")
+async def get_blind_test_image(session_id: str, item_id: str):
+    path = blind_test_service.get_image_path(session_id, item_id)
+    return FileResponse(path, media_type="image/png")
+
+
+@router.post("/blind-test/submit")
+async def submit_blind_test(request: BlindTestSubmitRequest) -> Dict[str, Any]:
+    return blind_test_service.submit_answers(
+        request.session_id, [a.model_dump() for a in request.answers]
+    )

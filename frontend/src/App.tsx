@@ -5,6 +5,7 @@ import { DatasetLaboratoryPage } from './pages/DatasetLaboratoryPage';
 import { SyntheticGenerationPage } from './pages/SyntheticGenerationPage';
 import { ModelTrainingPage } from './pages/ModelTrainingPage';
 import { EvaluationValidationPage } from './pages/EvaluationValidationPage';
+import { BlindTestPage } from './pages/BlindTestPage';
 import { PrivacyAnalysisPage } from './pages/PrivacyAnalysisPage';
 import { GeneratedDatasetsPage } from './pages/GeneratedDatasetsPage';
 import { ReportsPage } from './pages/ReportsPage';
@@ -79,6 +80,8 @@ export function App() {
         return <ModelTrainingPage />;
       case 'evaluation-validation':
         return <EvaluationValidationPage />;
+      case 'blind-test':
+        return <BlindTestPage />;
       case 'privacy-analysis':
         return <PrivacyAnalysisPage />;
       case 'generated-datasets':

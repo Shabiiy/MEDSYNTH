@@ -32,7 +32,11 @@ const TAB_TITLES: Record<NavigationTab, { title: string; subtitle: string }> = {
   },
   'evaluation-validation': {
     title: 'Evaluation & Statistical Validation',
-    subtitle: 'Fidelity assessment using FID, SSIM, and Kolmogorov-Smirnov (KS) tests',
+    subtitle: 'Fidelity assessment using KS/BH-FDR, Wasserstein, JSD, C2ST, TSTR, and NN-SSIM/FID',
+  },
+  'blind-test': {
+    title: 'Blind Real-vs-Synthetic Reader Test',
+    subtitle: 'Human visual indistinguishability evaluation (~50% accuracy = indistinguishable)',
   },
   'privacy-analysis': {
     title: 'Privacy & Differential Privacy Auditing',

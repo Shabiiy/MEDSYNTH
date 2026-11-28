@@ -7,8 +7,8 @@ import numpy as np
 import pandas as pd
 from fastapi import HTTPException, status
 from PIL import Image
-from scipy.spatial.distance import cdist
-from scipy.stats import ks_2samp
+from scipy.spatial.distance import cdist, jensenshannon
+from scipy.stats import ks_2samp, wasserstein_distance
 from sklearn.base import clone
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.compose import ColumnTransformer
@@ -23,6 +23,7 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
+from sklearn.model_selection import StratifiedKFold
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -96,10 +97,141 @@ def _classification_metrics(
 
 
 class EvaluationService:
-    """Computes KS-test, zero-leakage multi-model TSTR/TRTR evaluation, SSIM/FID, privacy audits, and reports."""
+    """Computes KS/BH-FDR, Wasserstein, JSD, C2ST, TSTR/TRTR, SSIM/FID, privacy audits, and reports."""
+
+    TABULAR_COMPOSITE_FORMULA = (
+        "Overall = 0.35 * Statistical Fidelity + 0.40 * Clinical Utility Retention + 0.25 * Privacy Compliance; "
+        "where Statistical Fidelity = clamp(60 * (1 - Corr_MAE) + 0.4 * KS_Pass_Rate_%, 0, 100)."
+    )
+    IMAGING_COMPOSITE_FORMULA = (
+        "Overall = 0.50 * Visual Structure Score + 0.50 * Imaging TSTR Accuracy (%); "
+        "where Visual Structure Score = clamp(70 * NN_SSIM + max(0, 30 - FID), 0, 100)."
+    )
 
     def __init__(self):
         self.settings = get_settings()
+
+    @staticmethod
+    def _benjamini_hochberg(p_values: List[float]) -> List[float]:
+        """Apply Benjamini-Hochberg FDR multiple-testing correction to KS p-values."""
+        m = len(p_values)
+        if m == 0:
+            return []
+        order = np.argsort(p_values)
+        adjusted = np.empty(m, dtype=np.float64)
+        running_min = 1.0
+        for rank_rev in range(m - 1, -1, -1):
+            idx = int(order[rank_rev])
+            rank = rank_rev + 1
+            val = min(running_min, float(p_values[idx]) * m / rank)
+            running_min = val
+            adjusted[idx] = min(max(val, 0.0), 1.0)
+        return [round(float(v), 4) for v in adjusted]
+
+    @staticmethod
+    def _categorical_jsd(
+        real_df: pd.DataFrame, syn_df: pd.DataFrame, cols: List[str]
+    ) -> Tuple[List[Dict[str, Any]], Optional[float]]:
+        """Compute Jensen-Shannon divergence (bounded in [0, 1]) on categorical & discrete columns."""
+        rows: List[Dict[str, Any]] = []
+        for col in cols:
+            r_col = real_df[col].dropna()
+            s_col = syn_df[col].dropna()
+            if len(r_col) < 2 or len(s_col) < 2:
+                continue
+            is_cat = not pd.api.types.is_numeric_dtype(real_df[col])
+            is_low_disc = pd.api.types.is_numeric_dtype(real_df[col]) and r_col.nunique() <= 12
+            if not (is_cat or is_low_disc):
+                continue
+            r_str = r_col.astype(str).value_counts(normalize=True)
+            s_str = s_col.astype(str).value_counts(normalize=True)
+            cats = sorted(set(r_str.index).union(set(s_str.index)))
+            if len(cats) < 2 or len(cats) > 30:
+                continue
+            p = np.array([float(r_str.get(c, 0.0)) for c in cats], dtype=np.float64) + 1e-9
+            q = np.array([float(s_str.get(c, 0.0)) for c in cats], dtype=np.float64) + 1e-9
+            p /= p.sum()
+            q /= q.sum()
+            js_div = round(float(jensenshannon(p, q, base=2.0) ** 2), 4)
+            rows.append({"column": str(col), "js_divergence": js_div, "categories": len(cats)})
+        mean_jsd = round(float(np.mean([r["js_divergence"] for r in rows])), 4) if rows else None
+        return rows, mean_jsd
+
+    def _compute_c2st_tabular(
+        self, real_df: pd.DataFrame, syn_df: pd.DataFrame, cols: List[str]
+    ) -> Dict[str, Any]:
+        """Classifier Two-Sample Test distinguishing real vs synthetic (~0.50 = indistinguishable)."""
+        n = min(len(real_df), len(syn_df), 400)
+        if n < 10 or not cols:
+            return {"available": False, "accuracy": None, "roc_auc": None, "interpretation": "Insufficient rows"}
+        r_sub = real_df[cols].iloc[:n].copy()
+        s_sub = syn_df[cols].iloc[:n].copy()
+        X_all = pd.concat([r_sub, s_sub], ignore_index=True)
+        for c in cols:
+            if pd.api.types.is_numeric_dtype(X_all[c]):
+                X_all[c] = pd.to_numeric(X_all[c], errors="coerce")
+            else:
+                X_all[c] = X_all[c].fillna("Unknown").astype(str)
+        y_all = np.array([0] * n + [1] * n, dtype=np.int64)
+        cv_splits = min(5, n)
+        skf = StratifiedKFold(n_splits=cv_splits, shuffle=True, random_state=42)
+        preds = np.zeros_like(y_all)
+        probs = np.zeros(len(y_all), dtype=np.float64)
+        for tr_i, te_i in skf.split(X_all, y_all):
+            prep = self._build_tabular_preprocessor(X_all.iloc[tr_i])
+            x_tr_t = prep.fit_transform(X_all.iloc[tr_i])
+            x_te_t = prep.transform(X_all.iloc[te_i])
+            clf = LogisticRegression(C=0.5, max_iter=500, random_state=42)
+            clf.fit(x_tr_t, y_all[tr_i])
+            preds[te_i] = clf.predict(x_te_t)
+            probs[te_i] = clf.predict_proba(x_te_t)[:, 1]
+        acc = round(float(accuracy_score(y_all, preds)), 4)
+        auc = round(float(roc_auc_score(y_all, probs)), 4)
+        interp = (
+            "Near-Chance Indistinguishable (~0.50)"
+            if acc <= 0.62
+            else ("Moderate Domain Shift" if acc <= 0.78 else "Detectable Real-vs-Synthetic Shift")
+        )
+        return {"available": True, "accuracy": acc, "roc_auc": auc, "interpretation": interp}
+
+    @staticmethod
+    def _compute_c2st_imaging(X_real: np.ndarray, X_syn: np.ndarray) -> Dict[str, Any]:
+        """Classifier Two-Sample Test on pooled 16x16 radiograph descriptors (~0.50 = ideal)."""
+        n = min(len(X_real), len(X_syn), 250)
+        if n < 8:
+            return {"available": False, "accuracy": None, "roc_auc": None, "interpretation": "Insufficient images"}
+
+        def _downsample(arr: np.ndarray) -> np.ndarray:
+            vecs = []
+            for img in arr[:n]:
+                small = np.asarray(
+                    Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).resize((16, 16)),
+                    dtype=np.float64,
+                ).ravel() / 255.0
+                vecs.append(small)
+            return np.vstack(vecs)
+
+        X_all = np.vstack([_downsample(X_real), _downsample(X_syn)])
+        y_all = np.array([0] * n + [1] * n, dtype=np.int64)
+        skf = StratifiedKFold(n_splits=min(5, n), shuffle=True, random_state=42)
+        preds = np.zeros_like(y_all)
+        probs = np.zeros(len(y_all), dtype=np.float64)
+        for tr_i, te_i in skf.split(X_all, y_all):
+            sc = StandardScaler()
+            x_tr_t = sc.fit_transform(X_all[tr_i])
+            x_te_t = sc.transform(X_all[te_i])
+            clf = LogisticRegression(C=0.25, max_iter=500, random_state=42)
+            clf.fit(x_tr_t, y_all[tr_i])
+            preds[te_i] = clf.predict(x_te_t)
+            probs[te_i] = clf.predict_proba(x_te_t)[:, 1]
+        acc = round(float(accuracy_score(y_all, preds)), 4)
+        auc = round(float(roc_auc_score(y_all, probs)), 4)
+        interp = (
+            "Near-Chance Indistinguishable (~0.50)"
+            if acc <= 0.62
+            else ("Moderate Domain Shift" if acc <= 0.78 else "Detectable Real-vs-Synthetic Shift")
+        )
+        return {"available": True, "accuracy": acc, "roc_auc": auc, "interpretation": interp}
 
     def evaluate_cohort(self, request: EvaluationRequest) -> EvaluationResponse:
         cohort = pipeline_repository.get_cohort(request.cohort_id)
@@ -161,8 +293,9 @@ class EvaluationService:
         syn_clean = syn_df.drop(columns=["synthetic_id"], errors="ignore")
         common_cols = [c for c in real_clean.columns if c in syn_clean.columns]
 
-        # 1. Statistical Fidelity: Two-Sample KS-Test on numeric columns
+        # 1. Statistical Fidelity: Two-Sample KS-Test + Wasserstein + Benjamini-Hochberg FDR
         ks_results: List[Dict[str, Any]] = []
+        raw_pvals: List[float] = []
         for col in common_cols:
             if pd.api.types.is_numeric_dtype(real_clean[col]) and pd.api.types.is_numeric_dtype(syn_clean[col]):
                 r_vals = pd.to_numeric(real_clean[col], errors="coerce").dropna().to_numpy()
@@ -170,11 +303,14 @@ class EvaluationService:
                 if len(r_vals) < 2 or len(s_vals) < 2:
                     continue
                 stat, pval = ks_2samp(r_vals, s_vals)
+                w_dist = float(wasserstein_distance(r_vals, s_vals))
+                raw_pvals.append(float(pval))
                 ks_results.append(
                     {
                         "column": str(col),
                         "ks_statistic": round(float(stat), 4),
                         "p_value": round(float(pval), 4),
+                        "wasserstein_distance": round(w_dist, 4),
                         "passed": bool(pval >= 0.05),
                         "real_mean": round(float(np.mean(r_vals)), 4),
                         "synthetic_mean": round(float(np.mean(s_vals)), 4),
@@ -183,12 +319,29 @@ class EvaluationService:
                     }
                 )
 
+        bh_pvals = self._benjamini_hochberg(raw_pvals)
+        for row, p_bh in zip(ks_results, bh_pvals):
+            row["p_value_bh"] = p_bh
+            row["passed_bh"] = bool(p_bh >= 0.05)
+
         mean_p = round(float(np.mean([k["p_value"] for k in ks_results])), 4) if ks_results else 0.0
         pass_rate = (
             round(float(np.mean([1.0 if k["passed"] else 0.0 for k in ks_results]) * 100.0), 1)
             if ks_results
             else 0.0
         )
+        pass_rate_bh = (
+            round(float(np.mean([1.0 if k["passed_bh"] else 0.0 for k in ks_results]) * 100.0), 1)
+            if ks_results
+            else 0.0
+        )
+        mean_wasserstein = (
+            round(float(np.mean([k["wasserstein_distance"] for k in ks_results])), 4)
+            if ks_results
+            else 0.0
+        )
+        cat_jsd, mean_cat_jsd = self._categorical_jsd(real_clean, syn_clean, common_cols)
+        c2st = self._compute_c2st_tabular(real_clean, syn_clean, common_cols)
 
         num_cols = [k["column"] for k in ks_results]
         corr_mae = 0.0
@@ -201,7 +354,18 @@ class EvaluationService:
             "ks_tests": ks_results,
             "mean_ks_p_value": mean_p,
             "ks_pass_rate_pct": pass_rate,
+            "ks_pass_rate_bh_pct": pass_rate_bh,
+            "mean_wasserstein_distance": mean_wasserstein,
+            "categorical_jsd": cat_jsd,
+            "mean_categorical_jsd": mean_cat_jsd,
+            "c2st": c2st,
             "correlation_mae": corr_mae,
+            "composite_formula": self.TABULAR_COMPOSITE_FORMULA,
+            "composite_weights": {
+                "statistical_fidelity": 0.35,
+                "clinical_utility_retention": 0.40,
+                "privacy_compliance": 0.25,
+            },
         }
 
         # 2. Zero-Leakage Multi-Model Clinical Utility Benchmark (Train / Val / Test)
@@ -570,6 +734,7 @@ class EvaluationService:
         fid = compute_fid(ref_for_ssim, X_syn)
         diversity = compute_intraclass_ms_ssim(X_syn, y_syn, XRAY_CLASSES)
         pr_manifold = compute_precision_recall_manifold(X_tr, X_syn)
+        c2st_img = self._compute_c2st_imaging(ref_for_ssim, X_syn)
 
         # Downstream Imaging Classification Benchmark (XRayCNN + Spatial-LogReg)
         num_classes = len(XRAY_CLASSES)
@@ -726,6 +891,12 @@ class EvaluationService:
             "diversity_status": diversity["status"],
             "generative_precision": pr_manifold["generative_precision"],
             "generative_recall": pr_manifold["generative_recall"],
+            "c2st": c2st_img,
+            "composite_formula": self.IMAGING_COMPOSITE_FORMULA,
+            "composite_weights": {
+                "visual_structure_ssim_fid": 0.50,
+                "imaging_tstr_utility": 0.50,
+            },
         }
         utility_metrics = {
             "available": len(X_te) > 0,
@@ -796,6 +967,7 @@ class EvaluationService:
             f"- **Generative Model:** `{model['name'] if model else ev['model_id']}` (`{model['model_type'] if model else ''}`)",
             f"- **Synthetic Cohort:** `{cohort['name'] if cohort else ev['cohort_id']}` ({cohort['sample_count'] if cohort else 0} samples)",
             f"- **Composite Validation Score:** **{ev['overall_score']} / 100**",
+            f"- **Composite Score Formula:** `{stat.get('composite_formula', self.TABULAR_COMPOSITE_FORMULA if ev['modality'] == 'tabular' else self.IMAGING_COMPOSITE_FORMULA)}`",
             "",
             "---",
             "",
@@ -815,21 +987,41 @@ class EvaluationService:
         ]
 
         if ev["modality"] == "tabular":
+            c2st_info = stat.get("c2st", {})
+            c2st_str = (
+                f"`{c2st_info.get('accuracy')}` (AUC `{c2st_info.get('roc_auc')}` — {c2st_info.get('interpretation')})"
+                if c2st_info.get("available")
+                else "N/A"
+            )
             lines.extend(
                 [
-                    f"- **Mean Two-Sample KS p-value:** `{stat.get('mean_ks_p_value')}` (Pass Rate: `{stat.get('ks_pass_rate_pct')}%` at α=0.05)",
-                    f"- **Correlation Matrix MAE:** `{stat.get('correlation_mae')}`",
+                    f"- **Mean Two-Sample KS p-value:** `{stat.get('mean_ks_p_value')}` (Raw Pass Rate: `{stat.get('ks_pass_rate_pct')}%`, Benjamini-Hochberg FDR Pass Rate: `{stat.get('ks_pass_rate_bh_pct', stat.get('ks_pass_rate_pct'))}%` at α=0.05)",
+                    f"- **Correlation Matrix MAE:** `{stat.get('correlation_mae')}` | **Mean Wasserstein Distance:** `{stat.get('mean_wasserstein_distance', 'N/A')}`",
+                    f"- **Categorical Mean Jensen-Shannon Divergence:** `{stat.get('mean_categorical_jsd') if stat.get('mean_categorical_jsd') is not None else 'N/A (no low-cardinality categorical columns)'}`",
+                    f"- **Classifier Two-Sample Test (C2ST Real vs Synthetic):** {c2st_str}",
                     "",
-                    "| Column | KS Statistic | p-value | Real Mean | Synthetic Mean | Status |",
-                    "|---|---:|---:|---:|---:|---|",
+                    "| Column | KS Statistic | Raw p-value | BH-Adjusted p-value | Wasserstein | Real Mean | Synthetic Mean | Status (BH) |",
+                    "|---|---:|---:|---:|---:|---:|---:|---|",
                 ]
             )
             for row in stat.get("ks_tests", []):
-                badge = "PASS" if row["passed"] else "DRIFT"
+                p_bh = row.get("p_value_bh", row["p_value"])
+                passed_bh = row.get("passed_bh", row["passed"])
+                badge = "PASS" if passed_bh else "DRIFT"
                 lines.append(
-                    f"| {row['column']} | {row['ks_statistic']} | {row['p_value']} | {row['real_mean']} | {row['synthetic_mean']} | {badge} |"
+                    f"| {row['column']} | {row['ks_statistic']} | {row['p_value']} | {p_bh} | {row.get('wasserstein_distance', 'N/A')} | {row['real_mean']} | {row['synthetic_mean']} | {badge} |"
                 )
+            if stat.get("categorical_jsd"):
+                lines.extend(["", "| Discrete / Categorical Column | Categories | Jensen-Shannon Divergence |", "|---|---:|---:|"])
+                for js_row in stat["categorical_jsd"]:
+                    lines.append(f"| {js_row['column']} | {js_row['categories']} | {js_row['js_divergence']} |")
         else:
+            c2st_info = stat.get("c2st", {})
+            c2st_str = (
+                f"`{c2st_info.get('accuracy')}` (AUC `{c2st_info.get('roc_auc')}` — {c2st_info.get('interpretation')})"
+                if c2st_info.get("available")
+                else "N/A"
+            )
             src_note = (
                 f"- **Imaging Source Benchmark:** `{stat.get('source_label', 'Simulated Phantom Benchmark')}`"
                 + (
@@ -847,6 +1039,7 @@ class EvaluationService:
                     f"- **FID Limitation:** {stat.get('fid_note', SMALL_SAMPLE_FID_LIMITATION)}",
                     f"- **Intra-Class MS-SSIM Diversity:** `{stat.get('intraclass_ms_ssim')}` (`{stat.get('diversity_status', 'N/A')}`, collapse={stat.get('mode_collapse_detected', False)})",
                     f"- **Generative Manifold Precision / Recall:** Precision `{stat.get('generative_precision', 'N/A')}` / Recall `{stat.get('generative_recall', 'N/A')}`",
+                    f"- **Classifier Two-Sample Test (C2ST Real vs Synthetic):** {c2st_str}",
                     f"- **Radiographs Evaluated:** `{stat.get('images_evaluated')}`",
                 ]
             )

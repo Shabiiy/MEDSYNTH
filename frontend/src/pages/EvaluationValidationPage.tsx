@@ -177,20 +177,22 @@ export const EvaluationValidationPage: React.FC = () => {
             {activeEval.modality === 'tabular' ? (
               <>
                 <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
-                  <div className="text-[11px] font-semibold uppercase text-slate-500">Mean KS p-value</div>
+                  <div className="text-[11px] font-semibold uppercase text-slate-500">KS Pass (Raw / BH FDR)</div>
                   <div className="text-2xl font-bold font-mono text-slate-900 mt-1">
-                    {stat?.mean_ks_p_value ?? 0}
+                    {stat?.ks_pass_rate_pct ?? 0}% / {stat?.ks_pass_rate_bh_pct ?? stat?.ks_pass_rate_pct ?? 0}%
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">
-                    Pass Rate: {stat?.ks_pass_rate_pct ?? 0}% (target p &gt; 0.05)
+                    Mean p: {stat?.mean_ks_p_value ?? 0} • Wasserstein: {stat?.mean_wasserstein_distance ?? 'N/A'}
                   </div>
                 </div>
                 <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
-                  <div className="text-[11px] font-semibold uppercase text-slate-500">Correlation MAE</div>
+                  <div className="text-[11px] font-semibold uppercase text-slate-500">Corr MAE / C2ST</div>
                   <div className="text-2xl font-bold font-mono text-slate-900 mt-1">
-                    {stat?.correlation_mae ?? 0}
+                    {stat?.correlation_mae ?? 0} / {stat?.c2st?.available ? `${(stat.c2st.accuracy * 100).toFixed(1)}%` : 'N/A'}
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">Lower indicates tighter feature coupling</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {stat?.c2st?.available ? stat.c2st.interpretation : 'Lower Corr MAE; C2ST ~50% ideal'}
+                  </div>
                 </div>
                 <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
                   <div className="text-[11px] font-semibold uppercase text-slate-500">Clinical Utility (TSTR)</div>
@@ -198,7 +200,7 @@ export const EvaluationValidationPage: React.FC = () => {
                     {util?.available ? `${util.utility_retention_pct}%` : 'N/A'}
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">
-                    {util?.available ? `Target: ${util.target_column}` : util?.reason}
+                    Cat JSD: {stat?.mean_categorical_jsd !== null && stat?.mean_categorical_jsd !== undefined ? stat.mean_categorical_jsd : 'N/A'} • {util?.target_column ?? ''}
                   </div>
                 </div>
               </>
@@ -223,15 +225,33 @@ export const EvaluationValidationPage: React.FC = () => {
                   </div>
                 </div>
                 <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
-                  <div className="text-[11px] font-semibold uppercase text-slate-500">Imaging TSTR Utility</div>
+                  <div className="text-[11px] font-semibold uppercase text-slate-500">Imaging TSTR &amp; C2ST</div>
                   <div className="text-2xl font-bold font-mono text-emerald-700 mt-1">
                     {util?.available && util?.tstr ? `${(util.tstr.accuracy * 100).toFixed(1)}%` : 'N/A'}
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">
-                    Manifold P/R: {stat?.generative_precision ?? '—'} / {stat?.generative_recall ?? '—'}
+                    C2ST: {stat?.c2st?.available ? `${(stat.c2st.accuracy * 100).toFixed(1)}%` : '—'} • P/R: {stat?.generative_precision ?? '—'}/{stat?.generative_recall ?? '—'}
                   </div>
                 </div>
               </>
+            )}
+          </div>
+
+          {/* Composite Score Formula & Weights Documentation */}
+          <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span className="font-bold text-slate-900">Composite Score Formula: </span>
+              <span className="font-mono text-[11px]">
+                {stat?.composite_formula ??
+                  (activeEval.modality === 'tabular'
+                    ? '0.35 * Statistical Fidelity + 0.40 * Utility Retention + 0.25 * Privacy Compliance'
+                    : '0.50 * Visual Structure (70*NN-SSIM + max(0, 30-FID)) + 0.50 * Imaging TSTR Accuracy (%)')}
+              </span>
+            </div>
+            {stat?.c2st?.available && (
+              <div className="text-[11px] font-mono px-2.5 py-1 rounded bg-white border border-slate-200 shrink-0">
+                C2ST Real vs Syn: <strong>{(stat.c2st.accuracy * 100).toFixed(1)}%</strong> (AUC {stat.c2st.roc_auc})
+              </div>
             )}
           </div>
 
@@ -525,48 +545,76 @@ export const EvaluationValidationPage: React.FC = () => {
             </div>
           )}
 
-          {/* KS Per-Column Table */}
+          {/* KS + Benjamini-Hochberg + Wasserstein Per-Column Table */}
           {activeEval.modality === 'tabular' && stat?.ks_tests && (
-            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-              <h3 className="text-sm font-bold text-slate-900 mb-3">
-                Two-Sample Kolmogorov-Smirnov (KS) Distribution Tests
-              </h3>
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Two-Sample KS Distribution Tests (Raw &amp; Benjamini–Hochberg FDR) + Wasserstein Distance
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Includes multiple-testing adjustment (BH FDR) alongside empirical 1-Wasserstein distance per feature.
+                </p>
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                     <tr>
                       <th className="px-3 py-2 font-semibold">Feature</th>
                       <th className="px-3 py-2 font-semibold">KS Stat</th>
-                      <th className="px-3 py-2 font-semibold">p-value</th>
+                      <th className="px-3 py-2 font-semibold">Raw p-val</th>
+                      <th className="px-3 py-2 font-semibold">BH Adj p-val</th>
+                      <th className="px-3 py-2 font-semibold">Wasserstein</th>
                       <th className="px-3 py-2 font-semibold">Real Mean ± Std</th>
                       <th className="px-3 py-2 font-semibold">Synthetic Mean ± Std</th>
-                      <th className="px-3 py-2 font-semibold">Status</th>
+                      <th className="px-3 py-2 font-semibold">Status (BH)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
-                    {(stat.ks_tests as KSColumnResult[]).map((row) => (
-                      <tr key={row.column}>
-                        <td className="px-3 py-2 font-sans font-semibold text-slate-800">{row.column}</td>
-                        <td className="px-3 py-2">{row.ks_statistic}</td>
-                        <td className="px-3 py-2">{row.p_value}</td>
-                        <td className="px-3 py-2">{row.real_mean} ± {row.real_std}</td>
-                        <td className="px-3 py-2">{row.synthetic_mean} ± {row.synthetic_std}</td>
-                        <td className="px-3 py-2 font-sans">
-                          {row.passed ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
-                              <CheckCircle2 className="w-3 h-3" /> Aligned
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-semibold">
-                              Drift
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {(stat.ks_tests as KSColumnResult[]).map((row) => {
+                      const passedBh = row.passed_bh ?? row.passed;
+                      return (
+                        <tr key={row.column}>
+                          <td className="px-3 py-2 font-sans font-semibold text-slate-800">{row.column}</td>
+                          <td className="px-3 py-2">{row.ks_statistic}</td>
+                          <td className="px-3 py-2">{row.p_value}</td>
+                          <td className="px-3 py-2 font-semibold">{row.p_value_bh ?? row.p_value}</td>
+                          <td className="px-3 py-2">{row.wasserstein_distance ?? 'N/A'}</td>
+                          <td className="px-3 py-2">{row.real_mean} ± {row.real_std}</td>
+                          <td className="px-3 py-2">{row.synthetic_mean} ± {row.synthetic_std}</td>
+                          <td className="px-3 py-2 font-sans">
+                            {passedBh ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                                <CheckCircle2 className="w-3 h-3" /> Aligned
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-semibold">
+                                Drift
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
+
+              {Array.isArray(stat.categorical_jsd) && stat.categorical_jsd.length > 0 && (
+                <div className="pt-3 border-t border-slate-100">
+                  <div className="text-[11px] font-bold text-slate-700 mb-2">
+                    Categorical &amp; Discrete Jensen–Shannon Divergence (0 = identical, 1 = disjoint)
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {stat.categorical_jsd.map((j: { column: string; js_divergence: number; categories: number }) => (
+                      <div key={j.column} className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono">
+                        <span className="font-sans font-semibold text-slate-800">{j.column}</span> ({j.categories} bins):{' '}
+                        <strong className="text-teal-700">{j.js_divergence}</strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

@@ -4,6 +4,7 @@ export type NavigationTab =
   | 'synthetic-generation'
   | 'model-training'
   | 'evaluation-validation'
+  | 'blind-test'
   | 'privacy-analysis'
   | 'generated-datasets'
   | 'reports'

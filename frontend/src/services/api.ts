@@ -421,6 +421,22 @@ export class ApiClient {
       summary?: Record<string, any> | null;
     }>('/api/experiments/imaging-multiseed');
   }
+
+  async getBlindTestSample(cohortId?: string, count: number = 12) {
+    const q = new URLSearchParams();
+    q.set('count', String(count));
+    if (cohortId) q.set('cohort_id', cohortId);
+    return this.requestJson<import('../types/api').BlindTestSampleResponse>(
+      `/api/blind-test/sample?${q.toString()}`
+    );
+  }
+
+  async submitBlindTest(sessionId: string, answers: { item_id: string; guess: string }[]) {
+    return this.requestJson<import('../types/api').BlindTestSubmitResponse>('/api/blind-test/submit', {
+      method: 'POST',
+      body: JSON.stringify({ session_id: sessionId, answers }),
+    });
+  }
 }
 
 export const api = new ApiClient();
