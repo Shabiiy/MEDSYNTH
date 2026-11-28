@@ -282,22 +282,27 @@ export const SyntheticGenerationPage: React.FC = () => {
                   </table>
                 </div>
               ) : (
-                <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-                  {preview.images.map((img) => (
-                    <div
-                      key={img.filename}
-                      className="rounded-lg border border-slate-200 p-2 bg-slate-950 text-center"
-                    >
-                      <img
-                        src={`${api.getBaseUrl()}${img.url}`}
-                        alt={img.label}
-                        className="w-full aspect-square object-contain rounded"
-                      />
-                      <div className="text-[10px] font-semibold text-teal-300 mt-1">
-                        {img.label}
+                <div className="space-y-2">
+                  <div className="text-[11px] bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2">
+                    <strong>Simulated Phantom Benchmark Disclosure:</strong> Radiographs below are conditioned synthetic 64&times;64 scans from the procedural phantom benchmark (ICNR PixelShuffle DCGAN + spectral projection). Upload real Kaggle/NIH X-rays via Dataset Lab `.zip` import for clinical distribution transfer.
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                    {preview.images.map((img) => (
+                      <div
+                        key={img.filename}
+                        className="rounded-lg border border-slate-200 p-2 bg-slate-950 text-center"
+                      >
+                        <img
+                          src={`${api.getBaseUrl()}${img.url}`}
+                          alt={img.label}
+                          className="w-full aspect-square object-contain rounded"
+                        />
+                        <div className="text-[10px] font-semibold text-teal-300 mt-1">
+                          {img.label}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

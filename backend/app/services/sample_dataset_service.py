@@ -141,8 +141,8 @@ class SampleDatasetService:
         )
         return self._to_summary(created)
 
-    def seed_sample_imaging_dataset(self, count_per_class: int = 30) -> DatasetSummary:
-        """Create a Chest X-ray benchmark dataset (Normal, Pneumonia, Effusion)."""
+    def seed_sample_imaging_dataset(self, count_per_class: int = 500) -> DatasetSummary:
+        """Create a Simulated Phantom Chest X-ray benchmark dataset (Normal, Pneumonia, Effusion)."""
         dataset_id = f"ds_img_{uuid.uuid4().hex[:10]}"
         dataset_dir = self.settings.datasets_dir / dataset_id
         images_dir = dataset_dir / "images"
@@ -153,6 +153,8 @@ class SampleDatasetService:
         manifest_path = dataset_dir / "manifest.json"
         manifest = {
             "dataset_id": dataset_id,
+            "source_type": "simulated_phantom_benchmark",
+            "source_note": "Simulated Phantom Benchmark (procedurally synthesized radiographs for offline reproducibility when Kaggle/NIH X-ray datasets are unavailable)",
             "classes": XRAY_CLASSES,
             "image_size": [64, 64],
             "images": records,
@@ -163,7 +165,7 @@ class SampleDatasetService:
         created = dataset_repository.create(
             {
                 "id": dataset_id,
-                "name": f"Chest X-Ray Pathology Benchmark ({len(records)} Radiographs)",
+                "name": f"Simulated Phantom Chest X-Ray Benchmark ({len(records)} Radiographs)",
                 "filename": "chest_xray_manifest.json",
                 "storage_path": str(manifest_path),
                 "file_size_bytes": total_bytes + manifest_path.stat().st_size,

@@ -1,0 +1,447 @@
+{
+  "source_benchmark": "Simulated Phantom Benchmark (Kaggle/NIH offline fallback)",
+  "split_sizes": {
+    "train": 900,
+    "val": 300,
+    "test": 300
+  },
+  "seeds": [
+    42,
+    7,
+    13,
+    21,
+    99
+  ],
+  "ssim_definition": "NN-SSIM computes the mean structural similarity between each synthetic image and its nearest real training neighbor: (1/M) * sum_i max_j SSIM(syn_i, real_train_j).",
+  "fid_limitation": "FID proxy uses 128-dim multi-scale grayscale + gradient descriptors (not ImageNet Inception-v3). On small sample counts (N < 500), empirical covariance estimates carry finite-sample bias.",
+  "configs": [
+    {
+      "config": "XRay-DCGAN (No-DP)",
+      "dp_enabled": false,
+      "achieved_epsilon": null,
+      "target_epsilon": null,
+      "nn_ssim": 0.8273,
+      "fid": 0.1007,
+      "diversity": {
+        "mean_intraclass_ms_ssim": 0.9573,
+        "per_class": {
+          "Normal": 0.9842,
+          "Pneumonia": 0.9505,
+          "Effusion": 0.9372
+        },
+        "mode_collapse_detected": false,
+        "status": "Healthy Diversity"
+      },
+      "manifold": {
+        "generative_precision": 0.305,
+        "generative_recall": 0.0
+      },
+      "trtr": {
+        "seeds": [
+          42,
+          7,
+          13,
+          21,
+          99
+        ],
+        "per_seed": [
+          {
+            "seed": 42,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          },
+          {
+            "seed": 7,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          },
+          {
+            "seed": 13,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          },
+          {
+            "seed": 21,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          },
+          {
+            "seed": 99,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          }
+        ],
+        "test_accuracy_mean": 1.0,
+        "test_accuracy_std": 0.0,
+        "test_accuracy_ci95": [
+          1.0,
+          1.0
+        ],
+        "test_f1_mean": 1.0,
+        "test_f1_std": 0.0,
+        "test_f1_ci95": [
+          1.0,
+          1.0
+        ],
+        "test_auc_mean": 1.0,
+        "test_auc_std": 0.0,
+        "test_auc_ci95": [
+          1.0,
+          1.0
+        ]
+      },
+      "tstr": {
+        "seeds": [
+          42,
+          7,
+          13,
+          21,
+          99
+        ],
+        "per_seed": [
+          {
+            "seed": 42,
+            "val_acc": 0.94,
+            "test_acc": 0.8967,
+            "test_f1": 0.8937,
+            "test_auc": 0.9842
+          },
+          {
+            "seed": 7,
+            "val_acc": 0.9767,
+            "test_acc": 0.9633,
+            "test_f1": 0.9633,
+            "test_auc": 0.9983
+          },
+          {
+            "seed": 13,
+            "val_acc": 0.8633,
+            "test_acc": 0.8367,
+            "test_f1": 0.8389,
+            "test_auc": 0.9581
+          },
+          {
+            "seed": 21,
+            "val_acc": 0.9767,
+            "test_acc": 0.9433,
+            "test_f1": 0.9433,
+            "test_auc": 0.9964
+          },
+          {
+            "seed": 99,
+            "val_acc": 0.97,
+            "test_acc": 0.9667,
+            "test_f1": 0.9668,
+            "test_auc": 0.9975
+          }
+        ],
+        "test_accuracy_mean": 0.9213,
+        "test_accuracy_std": 0.0491,
+        "test_accuracy_ci95": [
+          0.8727,
+          0.9607
+        ],
+        "test_f1_mean": 0.9212,
+        "test_f1_std": 0.0487,
+        "test_f1_ci95": [
+          0.8718,
+          0.9607
+        ],
+        "test_auc_mean": 0.9869,
+        "test_auc_std": 0.0153,
+        "test_auc_ci95": [
+          0.9712,
+          0.9976
+        ]
+      },
+      "augmented": {
+        "seeds": [
+          42,
+          7,
+          13,
+          21,
+          99
+        ],
+        "per_seed": [
+          {
+            "seed": 42,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          },
+          {
+            "seed": 7,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          },
+          {
+            "seed": 13,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          },
+          {
+            "seed": 21,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          },
+          {
+            "seed": 99,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          }
+        ],
+        "test_accuracy_mean": 1.0,
+        "test_accuracy_std": 0.0,
+        "test_accuracy_ci95": [
+          1.0,
+          1.0
+        ],
+        "test_f1_mean": 1.0,
+        "test_f1_std": 0.0,
+        "test_f1_ci95": [
+          1.0,
+          1.0
+        ],
+        "test_auc_mean": 1.0,
+        "test_auc_std": 0.0,
+        "test_auc_ci95": [
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "config": "XRay-DCGAN (DP <= 3.0)",
+      "dp_enabled": true,
+      "achieved_epsilon": 2.9995,
+      "target_epsilon": 3.0,
+      "nn_ssim": 0.8276,
+      "fid": 0.0939,
+      "diversity": {
+        "mean_intraclass_ms_ssim": 0.9635,
+        "per_class": {
+          "Normal": 0.9685,
+          "Pneumonia": 0.9698,
+          "Effusion": 0.9522
+        },
+        "mode_collapse_detected": false,
+        "status": "Healthy Diversity"
+      },
+      "manifold": {
+        "generative_precision": 0.19,
+        "generative_recall": 0.0
+      },
+      "trtr": {
+        "seeds": [
+          42,
+          7,
+          13,
+          21,
+          99
+        ],
+        "per_seed": [
+          {
+            "seed": 42,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          },
+          {
+            "seed": 7,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          },
+          {
+            "seed": 13,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          },
+          {
+            "seed": 21,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          },
+          {
+            "seed": 99,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          }
+        ],
+        "test_accuracy_mean": 1.0,
+        "test_accuracy_std": 0.0,
+        "test_accuracy_ci95": [
+          1.0,
+          1.0
+        ],
+        "test_f1_mean": 1.0,
+        "test_f1_std": 0.0,
+        "test_f1_ci95": [
+          1.0,
+          1.0
+        ],
+        "test_auc_mean": 1.0,
+        "test_auc_std": 0.0,
+        "test_auc_ci95": [
+          1.0,
+          1.0
+        ]
+      },
+      "tstr": {
+        "seeds": [
+          42,
+          7,
+          13,
+          21,
+          99
+        ],
+        "per_seed": [
+          {
+            "seed": 42,
+            "val_acc": 0.83,
+            "test_acc": 0.7833,
+            "test_f1": 0.7546,
+            "test_auc": 0.984
+          },
+          {
+            "seed": 7,
+            "val_acc": 0.9767,
+            "test_acc": 0.9633,
+            "test_f1": 0.9633,
+            "test_auc": 0.9969
+          },
+          {
+            "seed": 13,
+            "val_acc": 0.78,
+            "test_acc": 0.7133,
+            "test_f1": 0.7175,
+            "test_auc": 0.9209
+          },
+          {
+            "seed": 21,
+            "val_acc": 0.7333,
+            "test_acc": 0.74,
+            "test_f1": 0.7188,
+            "test_auc": 0.9804
+          },
+          {
+            "seed": 99,
+            "val_acc": 0.9433,
+            "test_acc": 0.92,
+            "test_f1": 0.9208,
+            "test_auc": 0.9919
+          }
+        ],
+        "test_accuracy_mean": 0.824,
+        "test_accuracy_std": 0.0996,
+        "test_accuracy_ci95": [
+          0.738,
+          0.9186
+        ],
+        "test_f1_mean": 0.815,
+        "test_f1_std": 0.1054,
+        "test_f1_ci95": [
+          0.7254,
+          0.9131
+        ],
+        "test_auc_mean": 0.9748,
+        "test_auc_std": 0.0276,
+        "test_auc_ci95": [
+          0.947,
+          0.9926
+        ]
+      },
+      "augmented": {
+        "seeds": [
+          42,
+          7,
+          13,
+          21,
+          99
+        ],
+        "per_seed": [
+          {
+            "seed": 42,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          },
+          {
+            "seed": 7,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          },
+          {
+            "seed": 13,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          },
+          {
+            "seed": 21,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          },
+          {
+            "seed": 99,
+            "val_acc": 1.0,
+            "test_acc": 1.0,
+            "test_f1": 1.0,
+            "test_auc": 1.0
+          }
+        ],
+        "test_accuracy_mean": 1.0,
+        "test_accuracy_std": 0.0,
+        "test_accuracy_ci95": [
+          1.0,
+          1.0
+        ],
+        "test_f1_mean": 1.0,
+        "test_f1_std": 0.0,
+        "test_f1_ci95": [
+          1.0,
+          1.0
+        ],
+        "test_auc_mean": 1.0,
+        "test_auc_std": 0.0,
+        "test_auc_ci95": [
+          1.0,
+          1.0
+        ]
+      }
+    }
+  ]
+}

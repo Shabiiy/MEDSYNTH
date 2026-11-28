@@ -163,3 +163,26 @@ async def get_tabular_baselines():
     with csv_path.open("r", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     return {"available": True, "rows": rows}
+
+
+@router.get("/experiments/imaging-multiseed")
+async def get_imaging_multiseed():
+    import csv
+    import json
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parent.parent.parent.parent
+    csv_path = repo_root / "results" / "imaging_multiseed.csv"
+    summary_path = repo_root / "results" / "imaging_multiseed_summary.json"
+    if not csv_path.exists() and not summary_path.exists():
+        return {"available": False, "rows": [], "summary": None}
+    rows = []
+    if csv_path.exists():
+        with csv_path.open("r", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+    summary = (
+        json.loads(summary_path.read_text(encoding="utf-8"))
+        if summary_path.exists()
+        else None
+    )
+    return {"available": True, "rows": rows, "summary": summary}

@@ -131,7 +131,7 @@ class GenerationService:
         else:
             latent_dim = int(ckpt["latent_dim"])
             classes = ckpt.get("classes", XRAY_CLASSES)
-            if ckpt.get("arch") == "pixelshuffle_v2":
+            if ckpt.get("arch") in ("pixelshuffle_v2", "pixelshuffle_v3"):
                 gen: Any = XRayGenerator(latent_dim=latent_dim, num_classes=len(classes))
             else:
                 gen = LegacyXRayGenerator(latent_dim=latent_dim, num_classes=len(classes))

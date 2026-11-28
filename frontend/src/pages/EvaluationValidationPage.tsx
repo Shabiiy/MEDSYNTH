@@ -28,14 +28,16 @@ export const EvaluationValidationPage: React.FC = () => {
   const [activeEval, setActiveEval] = useState<EvaluationResponse | null>(null);
   const [activeRegime, setActiveRegime] = useState<RegimeKey>('tstr');
   const [baselines, setBaselines] = useState<Record<string, string>[]>([]);
+  const [imgMultiseed, setImgMultiseed] = useState<Record<string, string>[]>([]);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    const [cRes, eRes, bRes] = await Promise.all([
+    const [cRes, eRes, bRes, iRes] = await Promise.all([
       api.listGeneratedCohorts(),
       api.listEvaluations(),
       api.getTabularBaselines(),
+      api.getImagingMultiseed(),
     ]);
     if (cRes.data) {
       setCohorts(cRes.data);
@@ -51,6 +53,9 @@ export const EvaluationValidationPage: React.FC = () => {
     }
     if (bRes.data?.available) {
       setBaselines(bRes.data.rows);
+    }
+    if (iRes.data?.available) {
+      setImgMultiseed(iRes.data.rows);
     }
   }, [selectedCohortId, activeEval]);
 
@@ -200,20 +205,22 @@ export const EvaluationValidationPage: React.FC = () => {
             ) : (
               <>
                 <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
-                  <div className="text-[11px] font-semibold uppercase text-slate-500">SSIM Index</div>
+                  <div className="text-[11px] font-semibold uppercase text-slate-500">NN-SSIM Index</div>
                   <div className="text-2xl font-bold font-mono text-slate-900 mt-1">
                     {stat?.ssim_mean ?? 0}
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">
-                    ± {stat?.ssim_std ?? 0} • {stat?.images_evaluated ?? 0} imgs
+                    ± {stat?.ssim_std ?? 0} • {stat?.images_evaluated ?? 0} imgs (Nearest-Real Neighbor)
                   </div>
                 </div>
                 <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
-                  <div className="text-[11px] font-semibold uppercase text-slate-500">FID Score</div>
+                  <div className="text-[11px] font-semibold uppercase text-slate-500">FID Proxy Score</div>
                   <div className="text-2xl font-bold font-mono text-slate-900 mt-1">
                     {stat?.fid_score ?? 0}
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">Lower is closer to real radiographs</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    Diversity MS-SSIM: {stat?.intraclass_ms_ssim ?? 'N/A'} ({stat?.diversity_status ?? 'Checked'})
+                  </div>
                 </div>
                 <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
                   <div className="text-[11px] font-semibold uppercase text-slate-500">Imaging TSTR Utility</div>
@@ -221,12 +228,27 @@ export const EvaluationValidationPage: React.FC = () => {
                     {util?.available && util?.tstr ? `${(util.tstr.accuracy * 100).toFixed(1)}%` : 'N/A'}
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">
-                    {util?.available ? util.classifier_name : util?.reason ?? '64x64 Chest X-Ray Classification'}
+                    Manifold P/R: {stat?.generative_precision ?? '—'} / {stat?.generative_recall ?? '—'}
                   </div>
                 </div>
               </>
             )}
           </div>
+
+          {activeEval.modality === 'imaging' && (
+            <div className="bg-amber-50/80 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-950 space-y-1">
+              <div className="font-semibold">
+                Benchmark Source: {stat?.source_label ?? 'Simulated Phantom Benchmark'}
+                {stat?.is_simulated_phantom !== false && ' — Public Kaggle/NIH chest X-ray archives are not bundled offline'}
+              </div>
+              <div className="text-[11px] text-amber-900">
+                <strong>NN-SSIM:</strong> {stat?.ssim_definition ?? 'Mean SSIM between each synthetic radiograph and its nearest real training neighbor.'}
+              </div>
+              <div className="text-[11px] text-amber-900">
+                <strong>FID Caveat:</strong> {stat?.fid_note ?? 'Proxy 128-dim spatial+gradient Fréchet distance; small samples (N < 500) carry covariance estimation bias.'}
+              </div>
+            </div>
+          )}
 
           {/* Data Leakage & Split Integrity Card */}
           {util?.available && util.leakage_check && (
@@ -581,6 +603,59 @@ export const EvaluationValidationPage: React.FC = () => {
                         <td className="px-3 py-2">{row.ks_pass_rate_pct}%</td>
                         <td className="px-3 py-2">{row.correlation_mae}</td>
                         <td className="px-3 py-2">{row.d_loss_std}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* 5-Seed Imaging Evaluation & Bootstrap 95% CI Table */}
+          {activeEval.modality === 'imaging' && imgMultiseed.length > 0 && (
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+              <h3 className="text-sm font-bold text-slate-900 mb-1">
+                5-Seed Imaging Stability &amp; Bootstrap 95% CI (Simulated Phantom Benchmark, N_test=300)
+              </h3>
+              <p className="text-xs text-slate-500 mb-3">
+                Mean ± std accuracy and ROC-AUC across 5 seeds ([42, 7, 13, 21, 99]) on 300 stratified test images (100/class) from{' '}
+                <code className="font-mono">/results/imaging_multiseed.csv</code>.
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">Configuration</th>
+                      <th className="px-3 py-2 font-semibold">Regime</th>
+                      <th className="px-3 py-2 font-semibold">ε Achieved</th>
+                      <th className="px-3 py-2 font-semibold">Accuracy (Mean ± Std)</th>
+                      <th className="px-3 py-2 font-semibold">95% Bootstrap CI</th>
+                      <th className="px-3 py-2 font-semibold">AUC (Mean ± Std)</th>
+                      <th className="px-3 py-2 font-semibold">NN-SSIM / MS-SSIM</th>
+                      <th className="px-3 py-2 font-semibold">P / R</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
+                    {imgMultiseed.map((row, idx) => (
+                      <tr key={`${row.config}-${row.regime}-${idx}`}>
+                        <td className="px-3 py-2 font-sans font-semibold text-slate-800">{row.config}</td>
+                        <td className="px-3 py-2 text-slate-700">{row.regime}</td>
+                        <td className="px-3 py-2 text-teal-700">{row.achieved_epsilon}</td>
+                        <td className="px-3 py-2 font-bold">
+                          {(parseFloat(row.acc_mean || '0') * 100).toFixed(2)}% ± {(parseFloat(row.acc_std || '0') * 100).toFixed(2)}%
+                        </td>
+                        <td className="px-3 py-2">
+                          [{(parseFloat(row.acc_ci95_low || '0') * 100).toFixed(1)}%, {(parseFloat(row.acc_ci95_high || '0') * 100).toFixed(1)}%]
+                        </td>
+                        <td className="px-3 py-2">
+                          {row.auc_mean} ± {row.auc_std}
+                        </td>
+                        <td className="px-3 py-2">
+                          {row.nn_ssim} / {row.intraclass_ms_ssim}
+                        </td>
+                        <td className="px-3 py-2">
+                          {row.gen_precision} / {row.gen_recall}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

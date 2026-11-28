@@ -38,7 +38,16 @@ from backend.app.ml.privacy import (
 )
 from backend.app.ml.splits import split_imaging_train_val_test, split_tabular_train_val_test
 from backend.app.ml.xray_classifier import train_and_evaluate_xray_cnn
-from backend.app.ml.xray_gan import XRAY_CLASSES, XRayDiscriminator, compute_fid, compute_ssim
+from backend.app.ml.xray_gan import (
+    NN_SSIM_DEFINITION,
+    SMALL_SAMPLE_FID_LIMITATION,
+    XRAY_CLASSES,
+    XRayDiscriminator,
+    compute_fid,
+    compute_intraclass_ms_ssim,
+    compute_precision_recall_manifold,
+    compute_ssim,
+)
 from backend.app.schemas.pipeline import (
     EvaluationRequest,
     EvaluationResponse,
@@ -523,7 +532,7 @@ class EvaluationService:
         )
         syn_items = syn_manifest.get("images", [])
 
-        def _load_xy(items: List[Dict[str, str]], cap: int = 200) -> Tuple[np.ndarray, np.ndarray]:
+        def _load_xy(items: List[Dict[str, str]], cap: int = 2000) -> Tuple[np.ndarray, np.ndarray]:
             arrs, lbls = [], []
             for it in items[:cap]:
                 p = Path(it["path"])
@@ -541,15 +550,26 @@ class EvaluationService:
         X_te, y_te = _load_xy(test_items)
         X_syn, y_syn = _load_xy(syn_items)
 
+        is_simulated_phantom = bool(
+            real_manifest.get("source_type") == "simulated_phantom_benchmark"
+            or "Benchmark" in source.get("name", "")
+            or "Phantom" in source.get("name", "")
+        )
+        source_label = (
+            "Simulated Phantom Benchmark" if is_simulated_phantom else "Clinical Public Dataset"
+        )
+
         ref_for_ssim = X_val if len(X_val) > 0 else X_tr
         ssim_scores: List[float] = []
-        for s_img in X_syn[:20]:
-            best = max(compute_ssim(s_img, r_img) for r_img in ref_for_ssim[:20]) if len(ref_for_ssim) else 0.0
+        for s_img in X_syn[:50]:
+            best = max(compute_ssim(s_img, r_img) for r_img in ref_for_ssim[:60]) if len(ref_for_ssim) else 0.0
             ssim_scores.append(best)
 
         ssim_mean = round(float(np.mean(ssim_scores)), 4) if ssim_scores else 0.0
         ssim_std = round(float(np.std(ssim_scores)), 4) if ssim_scores else 0.0
         fid = compute_fid(ref_for_ssim, X_syn)
+        diversity = compute_intraclass_ms_ssim(X_syn, y_syn, XRAY_CLASSES)
+        pr_manifold = compute_precision_recall_manifold(X_tr, X_syn)
 
         # Downstream Imaging Classification Benchmark (XRayCNN + Spatial-LogReg)
         num_classes = len(XRAY_CLASSES)
@@ -692,10 +712,20 @@ class EvaluationService:
         stat_metrics = {
             "ssim_mean": ssim_mean,
             "ssim_std": ssim_std,
+            "ssim_definition": NN_SSIM_DEFINITION,
             "fid_score": fid,
+            "fid_note": SMALL_SAMPLE_FID_LIMITATION,
             "images_evaluated": len(X_syn),
             "target_ssim": 0.82,
             "target_fid": 15.0,
+            "is_simulated_phantom": is_simulated_phantom,
+            "source_label": source_label,
+            "intraclass_ms_ssim": diversity["mean_intraclass_ms_ssim"],
+            "intraclass_per_class": diversity["per_class"],
+            "mode_collapse_detected": diversity["mode_collapse_detected"],
+            "diversity_status": diversity["status"],
+            "generative_precision": pr_manifold["generative_precision"],
+            "generative_recall": pr_manifold["generative_recall"],
         }
         utility_metrics = {
             "available": len(X_te) > 0,
@@ -800,10 +830,23 @@ class EvaluationService:
                     f"| {row['column']} | {row['ks_statistic']} | {row['p_value']} | {row['real_mean']} | {row['synthetic_mean']} | {badge} |"
                 )
         else:
+            src_note = (
+                f"- **Imaging Source Benchmark:** `{stat.get('source_label', 'Simulated Phantom Benchmark')}`"
+                + (
+                    " *(Simulated procedural chest X-ray phantom used because public Kaggle/NIH datasets are unavailable offline)*"
+                    if stat.get("is_simulated_phantom", True)
+                    else ""
+                )
+            )
             lines.extend(
                 [
-                    f"- **Structural Similarity Index (SSIM):** `{stat.get('ssim_mean')}` ± `{stat.get('ssim_std')}`",
-                    f"- **Fréchet Inception Distance (FID):** `{stat.get('fid_score')}`",
+                    src_note,
+                    f"- **Nearest-Neighbor Structural Similarity (NN-SSIM):** `{stat.get('ssim_mean')}` ± `{stat.get('ssim_std')}`",
+                    f"- **NN-SSIM Definition:** {stat.get('ssim_definition', NN_SSIM_DEFINITION)}",
+                    f"- **Fréchet Distance Proxy (FID):** `{stat.get('fid_score')}`",
+                    f"- **FID Limitation:** {stat.get('fid_note', SMALL_SAMPLE_FID_LIMITATION)}",
+                    f"- **Intra-Class MS-SSIM Diversity:** `{stat.get('intraclass_ms_ssim')}` (`{stat.get('diversity_status', 'N/A')}`, collapse={stat.get('mode_collapse_detected', False)})",
+                    f"- **Generative Manifold Precision / Recall:** Precision `{stat.get('generative_precision', 'N/A')}` / Recall `{stat.get('generative_recall', 'N/A')}`",
                     f"- **Radiographs Evaluated:** `{stat.get('images_evaluated')}`",
                 ]
             )

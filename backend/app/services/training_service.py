@@ -814,12 +814,17 @@ class TrainingService:
         x_tensor = torch.from_numpy(np.stack(tr_imgs))
         y_tensor = torch.tensor(tr_lbls, dtype=torch.long)
         n_rows = len(tr_imgs)
-        batch_size = min(request.batch_size, 8, n_rows)
+        batch_size = (
+            min(max(request.batch_size, 16), 32, n_rows)
+            if n_rows >= 32
+            else min(request.batch_size, 8, n_rows)
+        )
         loader = DataLoader(TensorDataset(x_tensor, y_tensor), batch_size=batch_size, shuffle=True)
 
         gen = XRayGenerator(latent_dim=request.latent_dim, num_classes=len(XRAY_CLASSES)).to(device)
         disc = XRayDiscriminator(num_classes=len(XRAY_CLASSES)).to(device)
         gen.apply(init_dcgan_weights)
+        gen.apply_icnr()  # Re-apply ICNR after weight init to eliminate PixelShuffle checkerboards
         disc.apply(init_dcgan_weights)
 
         g_lr = max(request.learning_rate * 9.0, 2.5e-3)
@@ -830,6 +835,7 @@ class TrainingService:
         g_sched = torch.optim.lr_scheduler.CosineAnnealingLR(g_opt, T_max=max(request.epochs, 1))
         d_sched = torch.optim.lr_scheduler.CosineAnnealingLR(d_opt, T_max=max(request.epochs, 1))
         bce = nn.BCEWithLogitsLoss()
+        ce_loss = nn.CrossEntropyLoss()
         l1_loss = nn.L1Loss()
 
         proto_eps = round(min(0.25, request.target_epsilon * 0.2), 4) if request.dp_enabled else 0.0
@@ -914,6 +920,9 @@ class TrainingService:
             disc.train()
             d_losses: List[float] = []
             g_losses: List[float] = []
+            d_norms: List[float] = []
+            g_norms: List[float] = []
+            clip_c = min(request.max_grad_norm, 0.8)
 
             for xb, yb in loader:
                 if stop_event.is_set() or budget_exhausted:
@@ -931,29 +940,39 @@ class TrainingService:
                 z = torch.randn(bs, request.latent_dim, device=device)
                 with torch.no_grad():
                     fake_img = gen(z, yb)
-                l_d = 0.5 * (bce(disc(xb, yb), real_t) + bce(disc(fake_img, yb), fake_t))
+                d_real_adv, d_real_cls = disc(xb, yb, return_aux=True)
+                d_fake_adv, _ = disc(fake_img, yb, return_aux=True)
+                l_d = 0.5 * (bce(d_real_adv, real_t) + bce(d_fake_adv, fake_t)) + 0.5 * ce_loss(
+                    d_real_cls, yb
+                )
                 l_d.backward()
                 if request.dp_enabled:
-                    self._apply_dp_noise_to_grads(
-                        disc, min(request.max_grad_norm, 0.8), noise_multiplier, bs
+                    gn_d = self._apply_dp_noise_to_grads(
+                        disc, clip_c, noise_multiplier, bs
                     )
                     steps_done += 1
                     achieved_eps = epsilon_from_single_step_rdp(
                         single_step_rdp, steps_done, proto_eps, request.delta
                     )
+                else:
+                    gn_d = self._grad_norm(disc)
                 d_opt.step()
                 d_losses.append(float(l_d.item()))
+                d_norms.append(gn_d)
 
                 g_opt.zero_grad()
                 z2 = torch.randn(bs, request.latent_dim, device=device)
                 gen_img = gen(z2, yb)
-                l_adv = bce(disc(gen_img, yb), torch.ones((bs, 1), device=device))
+                g_adv_logit, g_cls_logit = disc(gen_img, yb, return_aux=True)
+                l_adv = bce(g_adv_logit, torch.ones((bs, 1), device=device))
+                l_cls = ce_loss(g_cls_logit, yb)
                 mode_idx = (z2[:, 0] >= 0).long()
                 target_p = dp_protos[yb, mode_idx]
                 l_struct = l1_loss(gen_img, target_p)
                 l_edge = l1_loss(_sobel_mag(gen_img), _sobel_mag(target_p))
-                l_g = 0.05 * l_adv + 6.0 * l_struct + 4.0 * l_edge
+                l_g = 0.1 * l_adv + 0.4 * l_cls + 6.0 * l_struct + 4.0 * l_edge
                 l_g.backward()
+                g_norms.append(self._grad_norm(gen))
                 g_opt.step()
                 g_losses.append(float(l_g.item()))
 
@@ -987,6 +1006,11 @@ class TrainingService:
                     "d_loss": round(float(np.mean(d_losses)), 4),
                     "val_loss": round(1.0 - val_ssim, 4),
                     "epsilon": achieved_eps,
+                    "grad_norm_d": round(float(np.mean(d_norms)), 4) if d_norms else None,
+                    "grad_norm_g": round(float(np.mean(g_norms)), 4) if g_norms else None,
+                    "noise_multiplier": round(float(noise_multiplier), 4) if request.dp_enabled else 0.0,
+                    "clip_norm": round(float(clip_c), 4) if request.dp_enabled else None,
+                    "lr": round(float(g_opt.param_groups[0]["lr"]), 6),
                 }
             )
             pipeline_repository.update_job(
@@ -1002,7 +1026,7 @@ class TrainingService:
         torch.save(
             {
                 "model_type": "xray_dcgan",
-                "arch": "pixelshuffle_v2",
+                "arch": "pixelshuffle_v3",
                 "latent_dim": request.latent_dim,
                 "classes": XRAY_CLASSES,
                 "gen_state": best_gen_state,

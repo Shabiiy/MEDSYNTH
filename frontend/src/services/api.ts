@@ -413,6 +413,14 @@ export class ApiClient {
       '/api/experiments/tabular-baselines'
     );
   }
+
+  async getImagingMultiseed() {
+    return this.requestJson<{
+      available: boolean;
+      rows: Record<string, string>[];
+      summary?: Record<string, any> | null;
+    }>('/api/experiments/imaging-multiseed');
+  }
 }
 
 export const api = new ApiClient();

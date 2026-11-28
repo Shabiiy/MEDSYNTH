@@ -437,7 +437,7 @@ export const DatasetLaboratoryPage: React.FC = () => {
                   onClick={() => handleSeedSample('imaging')}
                   className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-semibold transition-colors"
                 >
-                  Load Sample Chest X-Ray Cohort (90 imgs)
+                  Load Simulated Phantom X-Ray (1,500 imgs)
                 </button>
                 <input
                   ref={zipInputRef}
