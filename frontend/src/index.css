@@ -24,3 +24,23 @@
     -webkit-font-smoothing: antialiased;
   }
 }
+
+.report-mode main {
+  font-size: 108%;
+}
+
+.report-mode table {
+  font-size: 0.85rem;
+}
+
+@media print {
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+}

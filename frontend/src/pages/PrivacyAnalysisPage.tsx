@@ -13,7 +13,15 @@ import { api } from '../services/api';
 import type { EpsilonSweepRow, EvaluationResponse } from '../types/api';
 import { EmptyState } from '../components/EmptyState';
 
-export const PrivacyAnalysisPage: React.FC = () => {
+interface PrivacyAnalysisPageProps {
+  sharedEvalId?: string;
+  onSelectSharedEvalId?: (id: string) => void;
+}
+
+export const PrivacyAnalysisPage: React.FC<PrivacyAnalysisPageProps> = ({
+  sharedEvalId,
+  onSelectSharedEvalId,
+}) => {
   const [evaluations, setEvaluations] = useState<EvaluationResponse[]>([]);
   const [selectedEval, setSelectedEval] = useState<EvaluationResponse | null>(null);
   const [sweepRows, setSweepRows] = useState<EpsilonSweepRow[]>([]);
@@ -25,14 +33,22 @@ export const PrivacyAnalysisPage: React.FC = () => {
     ]);
     if (res.data) {
       setEvaluations(res.data);
-      setSelectedEval((prev) =>
-        prev ? res.data?.find((e) => e.id === prev.id) ?? res.data?.[0] ?? null : res.data?.[0] ?? null
-      );
+      setSelectedEval((prev) => {
+        const chosen =
+          (sharedEvalId && res.data?.find((e) => e.id === sharedEvalId)) ||
+          (prev && res.data?.find((e) => e.id === prev.id)) ||
+          res.data?.[0] ||
+          null;
+        if (chosen && !sharedEvalId) {
+          onSelectSharedEvalId?.(chosen.id);
+        }
+        return chosen;
+      });
     }
     if (sweepRes.data?.available) {
       setSweepRows(sweepRes.data.rows);
     }
-  }, []);
+  }, [sharedEvalId, onSelectSharedEvalId]);
 
   useEffect(() => {
     loadEvaluations();
@@ -153,9 +169,11 @@ export const PrivacyAnalysisPage: React.FC = () => {
             {evaluations.length > 0 && (
               <select
                 value={selectedEval?.id ?? ''}
-                onChange={(e) =>
-                  setSelectedEval(evaluations.find((ev) => ev.id === e.target.value) ?? null)
-                }
+                onChange={(e) => {
+                  const found = evaluations.find((ev) => ev.id === e.target.value) ?? null;
+                  setSelectedEval(found);
+                  if (found) onSelectSharedEvalId?.(found.id);
+                }}
                 className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
               >
                 {evaluations.map((ev) => (

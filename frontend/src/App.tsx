@@ -22,6 +22,8 @@ export function App() {
   const [summary, setSummary] = useState<DashboardSummaryResponse | null>(null);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [isLoadingSummary, setIsLoadingSummary] = useState<boolean>(true);
+  const [reportMode, setReportMode] = useState<boolean>(false);
+  const [selectedEvaluationId, setSelectedEvaluationId] = useState<string>('');
 
   const fetchTelemetry = useCallback(async () => {
     setIsRefreshing(true);
@@ -79,15 +81,30 @@ export function App() {
       case 'model-training':
         return <ModelTrainingPage />;
       case 'evaluation-validation':
-        return <EvaluationValidationPage />;
+        return (
+          <EvaluationValidationPage
+            sharedEvalId={selectedEvaluationId}
+            onSelectSharedEvalId={setSelectedEvaluationId}
+          />
+        );
       case 'blind-test':
         return <BlindTestPage />;
       case 'privacy-analysis':
-        return <PrivacyAnalysisPage />;
+        return (
+          <PrivacyAnalysisPage
+            sharedEvalId={selectedEvaluationId}
+            onSelectSharedEvalId={setSelectedEvaluationId}
+          />
+        );
       case 'generated-datasets':
         return <GeneratedDatasetsPage />;
       case 'reports':
-        return <ReportsPage />;
+        return (
+          <ReportsPage
+            sharedEvalId={selectedEvaluationId}
+            onSelectSharedEvalId={setSelectedEvaluationId}
+          />
+        );
       case 'settings':
         return (
           <SettingsPage
@@ -119,6 +136,9 @@ export function App() {
       latencyMs={latencyMs}
       onRefresh={fetchTelemetry}
       isRefreshing={isRefreshing}
+      reportMode={reportMode}
+      onToggleReportMode={() => setReportMode((v) => !v)}
+      selectedEvaluationId={selectedEvaluationId}
     >
       {renderActiveView()}
     </DashboardLayout>

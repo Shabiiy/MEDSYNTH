@@ -2,7 +2,7 @@ import React from 'react';
 import { ConnectionBadge } from './ConnectionBadge';
 import type { ConnectionState, HealthResponse } from '../types/api';
 import type { NavigationTab } from '../types/navigation';
-import { GraduationCap } from 'lucide-react';
+import { GraduationCap, Maximize2, Minimize2 } from 'lucide-react';
 
 interface TopNavbarProps {
   activeTab: NavigationTab;
@@ -11,6 +11,9 @@ interface TopNavbarProps {
   latencyMs: number | null;
   onRefresh: () => void;
   isRefreshing: boolean;
+  reportMode?: boolean;
+  onToggleReportMode?: () => void;
+  selectedEvaluationId?: string;
 }
 
 const TAB_TITLES: Record<NavigationTab, { title: string; subtitle: string }> = {
@@ -63,6 +66,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   latencyMs,
   onRefresh,
   isRefreshing,
+  reportMode = false,
+  onToggleReportMode,
+  selectedEvaluationId,
 }) => {
   const current = TAB_TITLES[activeTab] || {
     title: 'MedSynth Framework',
@@ -77,6 +83,32 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
       </div>
 
       <div className="flex items-center gap-3">
+        {selectedEvaluationId && (
+          <div
+            title="Active Evaluation Run synced across Evaluation, Privacy & Reports"
+            className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-teal-50 text-teal-800 text-[11px] font-mono border border-teal-200"
+          >
+            <span>Run:</span>
+            <span className="font-bold">{selectedEvaluationId}</span>
+          </div>
+        )}
+
+        {onToggleReportMode && (
+          <button
+            type="button"
+            onClick={onToggleReportMode}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
+              reportMode
+                ? 'bg-teal-700 text-white border-teal-700 hover:bg-teal-800'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }`}
+            title="Hide sidebar clutter and enlarge typography for high-resolution report screenshots"
+          >
+            {reportMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            <span>{reportMode ? 'Exit Report Mode' : 'Report Mode'}</span>
+          </button>
+        )}
+
         {/* Academic Project Badge */}
         <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs border border-slate-200">
           <GraduationCap className="w-3.5 h-3.5 text-slate-600" />

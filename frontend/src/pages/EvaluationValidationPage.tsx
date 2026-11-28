@@ -20,7 +20,15 @@ import { EmptyState } from '../components/EmptyState';
 
 type RegimeKey = 'trtr' | 'tstr' | 'augmented';
 
-export const EvaluationValidationPage: React.FC = () => {
+interface EvaluationValidationPageProps {
+  sharedEvalId?: string;
+  onSelectSharedEvalId?: (id: string) => void;
+}
+
+export const EvaluationValidationPage: React.FC<EvaluationValidationPageProps> = ({
+  sharedEvalId,
+  onSelectSharedEvalId,
+}) => {
   const [cohorts, setCohorts] = useState<GeneratedCohortResponse[]>([]);
   const [evaluations, setEvaluations] = useState<EvaluationResponse[]>([]);
   const [selectedCohortId, setSelectedCohortId] = useState<string>('');
@@ -47,8 +55,17 @@ export const EvaluationValidationPage: React.FC = () => {
     }
     if (eRes.data) {
       setEvaluations(eRes.data);
-      if (eRes.data.length > 0 && !activeEval) {
-        setActiveEval(eRes.data[0]);
+      if (eRes.data.length > 0) {
+        const preferred =
+          (sharedEvalId && eRes.data.find((e) => e.id === sharedEvalId)) ||
+          activeEval ||
+          eRes.data[0];
+        if (!activeEval || (sharedEvalId && activeEval.id !== preferred.id)) {
+          setActiveEval(preferred);
+        }
+        if (!sharedEvalId && preferred) {
+          onSelectSharedEvalId?.(preferred.id);
+        }
       }
     }
     if (bRes.data?.available) {
@@ -57,7 +74,7 @@ export const EvaluationValidationPage: React.FC = () => {
     if (iRes.data?.available) {
       setImgMultiseed(iRes.data.rows);
     }
-  }, [selectedCohortId, activeEval]);
+  }, [selectedCohortId, activeEval, sharedEvalId, onSelectSharedEvalId]);
 
   useEffect(() => {
     loadData();
@@ -78,6 +95,7 @@ export const EvaluationValidationPage: React.FC = () => {
     }
     if (res.data) {
       setActiveEval(res.data);
+      onSelectSharedEvalId?.(res.data.id);
       await loadData();
     }
   };
@@ -720,7 +738,10 @@ export const EvaluationValidationPage: React.FC = () => {
                 {evaluations.map((ev) => (
                   <button
                     key={ev.id}
-                    onClick={() => setActiveEval(ev)}
+                    onClick={() => {
+                      setActiveEval(ev);
+                      onSelectSharedEvalId?.(ev.id);
+                    }}
                     className={`px-3 py-1.5 rounded-lg border font-mono ${
                       activeEval.id === ev.id
                         ? 'bg-teal-50 border-teal-300 text-teal-800 font-semibold'
