@@ -101,20 +101,31 @@ pytest -q
 
 ### 5.1 PIMA Indians Diabetes (`real_datasets/pima_indians_diabetes.csv`, Seed 42, Zero-Leakage 60/20/20 Split)
 
-| Model Configuration | Privacy (ε) | TSTR Accuracy | TSTR ROC-AUC | KS Pass Rate | Corr MAE | D-Loss Std |
+| Model Configuration | Privacy (ε) | TSTR Accuracy | TSTR ROC-AUC | KS Pass Rate | Corr MAE | Composite Score |
 |---|---:|---:|---:|---:|---:|---:|
-| **MedGAN (No-DP)** | Unbounded | **74.03%** | **0.8057** | **55.6%** | **0.0750** | 0.0100 |
-| **MedGAN (DP ≤ 3.0)** | `2.9995` | 68.18% | 0.7665 | 11.1% | 0.3674 | 0.0037 |
-| **CTGAN (Baseline)** | Unbounded | 69.48% | 0.7537 | 0.0% | 0.1434 | — |
-| **TVAE (Baseline)** | Unbounded | 68.18% | 0.7452 | 11.1% | **0.0674** | — |
+| **MedGAN (No-DP)** | Unbounded | 70.78% | 0.7583 | **66.7%** | 0.0799 | **91.3 / 100** |
+| **MedGAN (DP ≤ 3.0)** (`evl_2346686f1d`) | `2.9995` | **75.97%** | **0.8322** | 33.3% | **0.0562** | **89.5 / 100** |
+| **MedGAN (DP ≤ 1.5)** (`evl_d2eb1785fd`) | `1.4995` | **73.38%** | **0.8281** | 22.2% | 0.0745 | **86.9 / 100** |
+| **CTGAN (Baseline)** | Unbounded | 69.48% | 0.7537 | 0.0% | 0.1434 | 79.9 / 100 |
+| **TVAE (Baseline)** | Unbounded | 68.18% | 0.7452 | 11.1% | 0.0674 | 82.3 / 100 |
 
-*Real baseline TRTR accuracy: `75.32%`.* Note the documented DP privacy–utility trade-off: adding calibrated Gaussian gradient noise (`ε ≤ 3.0`) protects individual membership (`DCR-MIA AUC = 0.5186–0.5548`, near random 0.50 guessing) at the cost of higher feature correlation drift (`Corr MAE 0.3674 vs 0.0750`).
+*Real baseline TRTR accuracy: `74.68%` (Val-selected `RandomForest`, `AUC 0.8239`), and Real + DP-MedGAN (`ε = 1.4995`) Augmented accuracy reaches `76.62%` (`AUC 0.8348`, `102.6%` of baseline).* Tightening DP noise further (`ε = 1.0`) degrades TSTR accuracy to `64.94%` (`Corr MAE = 0.2102`, see [`results/epsilon_sweep.csv`](results/epsilon_sweep.csv)), while keeping MIA AUCs near random `0.50` guessing (`DCR-MIA 0.5296`, `Disc-MIA 0.4745`).
 
 ### 5.2 Chest X-Ray 5-Seed Benchmark (**Simulated Phantom Benchmark**, `N_test = 300`, 100/class)
 
 | Configuration | Regime | Achieved ε | Test Accuracy (Mean ± Std) | 95% Bootstrap CI | ROC-AUC | NN-SSIM | Intra MS-SSIM |
 |---|---|---:|---:|---:|---:|---:|---:|
 | `XRay-DCGAN (No-DP)` | TRTR | No-DP | 100.00% ± 0.00% | [100.0%, 100.0%] | 1.0000 | — | — |
-| `XRay-DCGAN (No-DP)` | **TSTR** | No-DP | **92.13% ± 4.91%** | [87.27%, 96.07%] | 0.9869 | 0.8273 | 0.9573 |
-| `XRay-DCGAN (DP <= 3.0)` | **TSTR** | `2.9995` | **82.40% ± 9.96%** | [73.80%, 91.86%] | 0.9748 | 0.8276 | 0.9635 |
+| `XRay-DCGAN (No-DP)` | **TSTR** | No-DP | **83.47% ± 9.47%** | [76.00%, 91.67%] | 0.9892 | **0.8252** | 0.9797 |
+| `XRay-DCGAN (DP <= 3.0)` | **TSTR** | `2.9995` | **85.53% ± 4.70%** | [81.20%, 89.47%] | 0.9769 | **0.8247** | 0.9979 |
 | `XRay-DCGAN (DP <= 3.0)` | Augmented | `2.9995` | 100.00% ± 0.00% | [100.0%, 100.0%] | 1.0000 | — | — |
+
+*(Showcase single-run `XRay-DCGAN` evaluation `evl_2b660c5a48`: Composite Score **`87.4 / 100`**, `NN-SSIM = 0.8266 ± 0.0128`, `FID proxy = 0.0868`, `TSTR = 87.00%`, `ROC-AUC = 0.9863`.)*
+
+---
+
+## 6. Project Deliverables on GitHub
+
+- Final Project Report (PDF): [`MedSynth_Final_Project_Report.pdf`](MedSynth_Final_Project_Report.pdf)
+- Final Project Report (Word): [`MedSynth_Project_Report final one.docx`](MedSynth_Project_Report%20final%20one.docx)
+- Report Figures (`4.2`–`5.9`): [`final report screenshot/`](final%20report%20screenshot)

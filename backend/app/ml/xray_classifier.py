@@ -47,11 +47,12 @@ class XRayCNN(nn.Module):
 
 
 def _augment_batch(xb: torch.Tensor) -> torch.Tensor:
-    """Apply label-preserving horizontal flip and mild brightness jitter on training batches."""
+    """Apply label-preserving flip, mild brightness jitter, and sensor noise regularization on Train."""
     if torch.rand(1).item() < 0.5:
         xb = torch.flip(xb, dims=[3])
     jitter = 1.0 + (torch.rand(xb.size(0), 1, 1, 1, device=xb.device) - 0.5) * 0.08
-    return torch.clamp(xb * jitter, -1.0, 1.0)
+    sensor_noise = torch.randn_like(xb) * 0.03
+    return torch.clamp(xb * jitter + sensor_noise, -1.0, 1.0)
 
 
 def _compute_metrics(

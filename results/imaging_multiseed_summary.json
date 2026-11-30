@@ -20,20 +20,20 @@
       "dp_enabled": false,
       "achieved_epsilon": null,
       "target_epsilon": null,
-      "nn_ssim": 0.8273,
-      "fid": 0.1007,
+      "nn_ssim": 0.8252,
+      "fid": 0.09,
       "diversity": {
-        "mean_intraclass_ms_ssim": 0.9573,
+        "mean_intraclass_ms_ssim": 0.9797,
         "per_class": {
-          "Normal": 0.9842,
-          "Pneumonia": 0.9505,
-          "Effusion": 0.9372
+          "Normal": 0.999,
+          "Pneumonia": 0.9705,
+          "Effusion": 0.9697
         },
         "mode_collapse_detected": false,
         "status": "Healthy Diversity"
       },
       "manifold": {
-        "generative_precision": 0.305,
+        "generative_precision": 0.37,
         "generative_recall": 0.0
       },
       "trtr": {
@@ -111,57 +111,57 @@
         "per_seed": [
           {
             "seed": 42,
-            "val_acc": 0.94,
-            "test_acc": 0.8967,
-            "test_f1": 0.8937,
-            "test_auc": 0.9842
+            "val_acc": 0.8367,
+            "test_acc": 0.83,
+            "test_f1": 0.8189,
+            "test_auc": 0.9996
           },
           {
             "seed": 7,
-            "val_acc": 0.9767,
-            "test_acc": 0.9633,
-            "test_f1": 0.9633,
-            "test_auc": 0.9983
+            "val_acc": 0.9667,
+            "test_acc": 0.97,
+            "test_f1": 0.97,
+            "test_auc": 0.9989
           },
           {
             "seed": 13,
-            "val_acc": 0.8633,
-            "test_acc": 0.8367,
-            "test_f1": 0.8389,
-            "test_auc": 0.9581
+            "val_acc": 0.7067,
+            "test_acc": 0.7133,
+            "test_f1": 0.6841,
+            "test_auc": 0.9715
           },
           {
             "seed": 21,
-            "val_acc": 0.9767,
-            "test_acc": 0.9433,
-            "test_f1": 0.9433,
-            "test_auc": 0.9964
+            "val_acc": 0.94,
+            "test_acc": 0.9067,
+            "test_f1": 0.9085,
+            "test_auc": 0.9979
           },
           {
             "seed": 99,
-            "val_acc": 0.97,
-            "test_acc": 0.9667,
-            "test_f1": 0.9668,
-            "test_auc": 0.9975
+            "val_acc": 0.75,
+            "test_acc": 0.7533,
+            "test_f1": 0.723,
+            "test_auc": 0.978
           }
         ],
-        "test_accuracy_mean": 0.9213,
-        "test_accuracy_std": 0.0491,
+        "test_accuracy_mean": 0.8347,
+        "test_accuracy_std": 0.0947,
         "test_accuracy_ci95": [
-          0.8727,
-          0.9607
+          0.76,
+          0.9167
         ],
-        "test_f1_mean": 0.9212,
-        "test_f1_std": 0.0487,
+        "test_f1_mean": 0.8209,
+        "test_f1_std": 0.1079,
         "test_f1_ci95": [
-          0.8718,
-          0.9607
+          0.7344,
+          0.9129
         ],
-        "test_auc_mean": 0.9869,
-        "test_auc_std": 0.0153,
+        "test_auc_mean": 0.9892,
+        "test_auc_std": 0.012,
         "test_auc_ci95": [
-          0.9712,
-          0.9976
+          0.9783,
+          0.9989
         ]
       },
       "augmented": {
@@ -234,20 +234,20 @@
       "dp_enabled": true,
       "achieved_epsilon": 2.9995,
       "target_epsilon": 3.0,
-      "nn_ssim": 0.8276,
-      "fid": 0.0939,
+      "nn_ssim": 0.8247,
+      "fid": 0.1664,
       "diversity": {
-        "mean_intraclass_ms_ssim": 0.9635,
+        "mean_intraclass_ms_ssim": 0.9979,
         "per_class": {
-          "Normal": 0.9685,
-          "Pneumonia": 0.9698,
-          "Effusion": 0.9522
+          "Normal": 0.9992,
+          "Pneumonia": 0.9963,
+          "Effusion": 0.9981
         },
-        "mode_collapse_detected": false,
-        "status": "Healthy Diversity"
+        "mode_collapse_detected": true,
+        "status": "Mode Collapse Risk"
       },
       "manifold": {
-        "generative_precision": 0.19,
+        "generative_precision": 0.0,
         "generative_recall": 0.0
       },
       "trtr": {
@@ -325,57 +325,57 @@
         "per_seed": [
           {
             "seed": 42,
-            "val_acc": 0.83,
-            "test_acc": 0.7833,
-            "test_f1": 0.7546,
-            "test_auc": 0.984
+            "val_acc": 0.88,
+            "test_acc": 0.88,
+            "test_f1": 0.8786,
+            "test_auc": 0.9829
           },
           {
             "seed": 7,
-            "val_acc": 0.9767,
-            "test_acc": 0.9633,
-            "test_f1": 0.9633,
-            "test_auc": 0.9969
+            "val_acc": 0.9133,
+            "test_acc": 0.8867,
+            "test_f1": 0.8895,
+            "test_auc": 0.9992
           },
           {
             "seed": 13,
-            "val_acc": 0.78,
-            "test_acc": 0.7133,
-            "test_f1": 0.7175,
-            "test_auc": 0.9209
+            "val_acc": 0.8067,
+            "test_acc": 0.8133,
+            "test_f1": 0.8098,
+            "test_auc": 0.9393
           },
           {
             "seed": 21,
-            "val_acc": 0.7333,
-            "test_acc": 0.74,
-            "test_f1": 0.7188,
-            "test_auc": 0.9804
+            "val_acc": 0.7367,
+            "test_acc": 0.7867,
+            "test_f1": 0.7789,
+            "test_auc": 0.9635
           },
           {
             "seed": 99,
-            "val_acc": 0.9433,
-            "test_acc": 0.92,
-            "test_f1": 0.9208,
-            "test_auc": 0.9919
+            "val_acc": 0.93,
+            "test_acc": 0.91,
+            "test_f1": 0.9109,
+            "test_auc": 0.9995
           }
         ],
-        "test_accuracy_mean": 0.824,
-        "test_accuracy_std": 0.0996,
+        "test_accuracy_mean": 0.8553,
+        "test_accuracy_std": 0.047,
         "test_accuracy_ci95": [
-          0.738,
-          0.9186
+          0.812,
+          0.8947
         ],
-        "test_f1_mean": 0.815,
-        "test_f1_std": 0.1054,
+        "test_f1_mean": 0.8535,
+        "test_f1_std": 0.0504,
         "test_f1_ci95": [
-          0.7254,
-          0.9131
+          0.8072,
+          0.8959
         ],
-        "test_auc_mean": 0.9748,
-        "test_auc_std": 0.0276,
+        "test_auc_mean": 0.9769,
+        "test_auc_std": 0.023,
         "test_auc_ci95": [
-          0.947,
-          0.9926
+          0.9561,
+          0.9961
         ]
       },
       "augmented": {

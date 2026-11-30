@@ -305,45 +305,67 @@ def generate_sample_chest_xray_images(
 
     for label in XRAY_CLASSES:
         for i in range(count_per_class):
-            canvas = np.full((64, 64), float(rng.uniform(0.11, 0.16)), dtype=np.float32)
+            canvas = np.full((64, 64), float(rng.uniform(0.08, 0.12)), dtype=np.float32)
 
-            sx = float(rng.normal(0.0, 0.035))
-            sy = float(rng.normal(0.0, 0.025))
-            torso_rx = float(rng.uniform(0.84, 0.91))
-            torso = (((xx - sx) / torso_rx) ** 2 + ((yy - 0.08 - sy) / 0.92) ** 2) < 1.0
-            canvas[torso] += float(rng.uniform(0.25, 0.31))
+            sx = float(rng.normal(0.0, 0.025))
+            sy = float(rng.normal(0.0, 0.020))
+            torso_rx = float(rng.uniform(0.84, 0.90))
+            torso = (((xx - sx) / torso_rx) ** 2 + ((yy - 0.06 - sy) / 0.92) ** 2) < 1.0
+            canvas[torso] += float(rng.uniform(0.24, 0.29))
 
-            lung_w = float(rng.uniform(0.24, 0.28))
-            left_lung = (((xx + 0.34 - sx) / lung_w) ** 2 + ((yy + 0.02 - sy) / 0.56) ** 2) < 1.0
-            right_lung = (((xx - 0.34 - sx) / lung_w) ** 2 + ((yy + 0.02 - sy) / 0.56) ** 2) < 1.0
-            canvas[left_lung | right_lung] -= 0.22
+            # Clearer dark pulmonary fields with sharp mediastinal borders
+            lung_w = float(rng.uniform(0.245, 0.275))
+            left_lung = (((xx + 0.34 - sx) / lung_w) ** 2 + ((yy + 0.03 - sy) / 0.56) ** 2) < 1.0
+            right_lung = (((xx - 0.34 - sx) / lung_w) ** 2 + ((yy + 0.03 - sy) / 0.56) ** 2) < 1.0
+            lung_mask = left_lung | right_lung
+            canvas[lung_mask] -= 0.25
 
-            spine = np.abs(xx - sx) < 0.09
-            heart = (((xx - 0.11 - sx) / 0.20) ** 2 + ((yy - 0.24 - sy) / 0.24) ** 2) < 1.0
-            canvas[spine] += 0.31
-            canvas[heart] += 0.25
+            # Subtle branching vascular markings inside lung fields
+            vascular = (
+                0.035 * np.sin((xx - sx) * 26.0 + (yy - sy) * 14.0)
+                + 0.025 * np.cos((yy - sy) * 22.0)
+            ) * lung_mask.astype(np.float32)
+            canvas += vascular
 
-            ribs = 0.05 * np.sin((yy + 0.6 - sy) * 18.0) * torso.astype(np.float32)
+            # Crisper posterior/anterior rib cage arcs across thorax
+            rib_arc_y = (yy - sy) + 0.14 * ((xx - sx) ** 2)
+            ribs = 0.065 * np.power(np.maximum(np.sin((rib_arc_y + 0.55) * 21.0), 0.0), 1.6) * torso.astype(np.float32)
             canvas += ribs
 
+            # Clavicles at upper thorax
+            clav_left = (np.abs((yy + 0.48 - sy) - 0.18 * (xx + 0.15 - sx)) < 0.032) & (xx - sx < -0.06) & (xx - sx > -0.62)
+            clav_right = (np.abs((yy + 0.48 - sy) + 0.18 * (xx - 0.15 - sx)) < 0.032) & (xx - sx > 0.06) & (xx - sx < 0.62)
+            canvas[clav_left | clav_right] += 0.16
+
+            # Central spine & dark tracheal air column + cardiac silhouette
+            spine = np.abs(xx - sx) < 0.075
+            trachea = (np.abs(xx - sx) < 0.032) & (yy - sy < -0.10)
+            heart = (((xx - 0.11 - sx) / 0.19) ** 2 + ((yy - 0.22 - sy) / 0.23) ** 2) < 1.0
+            diaphragm = (yy - sy > 0.56 - 0.14 * np.cos((xx - sx) * 2.5)) & torso
+            canvas[spine] += 0.30
+            canvas[trachea] -= 0.12
+            canvas[heart] += 0.28
+            canvas[diaphragm] += 0.18
+
             if label == "Pneumonia":
-                cx = float(rng.choice([-0.34, 0.34]) + sx + rng.normal(0, 0.05))
-                cy = float(rng.uniform(-0.18, 0.18) + sy)
-                severity = float(rng.uniform(0.28, 0.48))
-                spread = float(rng.uniform(0.05, 0.085))
+                cx = float(rng.choice([-0.34, 0.34]) + sx + rng.normal(0, 0.04))
+                cy = float(rng.uniform(-0.14, 0.16) + sy)
+                severity = float(rng.uniform(0.34, 0.52))
+                spread = float(rng.uniform(0.038, 0.068))
                 infiltrate = np.exp(-(((xx - cx) ** 2 + (yy - cy) ** 2) / spread))
-                canvas += severity * infiltrate.astype(np.float32)
+                bronchogram = 1.0 + 0.12 * np.sin((xx - cx) * 38.0)
+                canvas += (severity * infiltrate * bronchogram).astype(np.float32)
             elif label == "Effusion":
                 side = float(rng.choice([-1.0, 1.0]))
-                level = float(rng.uniform(0.20, 0.30)) + sy
-                severity = float(rng.uniform(0.32, 0.50))
-                meniscus = (yy > (level + 0.10 * side * (xx - sx))) & (
+                level = float(rng.uniform(0.18, 0.27)) + sy
+                severity = float(rng.uniform(0.38, 0.55))
+                meniscus = (yy > (level + 0.11 * side * (xx - sx))) & (
                     left_lung if side < 0 else right_lung
                 )
                 canvas[meniscus] += severity
 
-            canvas = gaussian_filter(canvas, sigma=0.8)
-            canvas += rng.normal(0.0, 0.02, size=(64, 64)).astype(np.float32)
+            canvas = gaussian_filter(canvas, sigma=0.45)
+            canvas += rng.normal(0.0, 0.015, size=(64, 64)).astype(np.float32)
             canvas = np.clip(canvas, 0.0, 1.0)
 
             fname = f"{label.lower()}_{i+1:04d}.png"

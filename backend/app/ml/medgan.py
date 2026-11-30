@@ -295,7 +295,9 @@ class MedGANAutoencoder(nn.Module):
     def __init__(self, input_dim: int, hidden_dim: int = 64, num_classes: int = 0):
         super().__init__()
         self.num_classes = num_classes
-        mid_dim = max(96, min(256, (input_dim + num_classes) * 3))
+        self.input_dim = input_dim
+        self.hidden_dim = hidden_dim
+        mid_dim = max(32, min(96, (input_dim + num_classes) * 3))
         self.encoder = nn.Sequential(
             nn.Linear(input_dim + num_classes, mid_dim),
             nn.Tanh(),
@@ -308,21 +310,23 @@ class MedGANAutoencoder(nn.Module):
             nn.Linear(mid_dim, input_dim),
             nn.Sigmoid(),
         )
+        # Skip path from latent dims lets G pass clean correlated marginals without AE bottleneck collapse
+        self.dec_skip = nn.Linear(hidden_dim + num_classes, input_dim)
 
     def forward(
         self, x: torch.Tensor, y_onehot: Optional[torch.Tensor] = None
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         enc_in = torch.cat([x, y_onehot], dim=1) if (self.num_classes > 0 and y_onehot is not None) else x
         z = self.encoder(enc_in)
-        dec_in = torch.cat([z, y_onehot], dim=1) if (self.num_classes > 0 and y_onehot is not None) else z
-        recon = self.decoder(dec_in)
+        recon = self.decode(z, y_onehot)
         return recon, z
 
     def decode(
         self, z: torch.Tensor, y_onehot: Optional[torch.Tensor] = None
     ) -> torch.Tensor:
         dec_in = torch.cat([z, y_onehot], dim=1) if (self.num_classes > 0 and y_onehot is not None) else z
-        return self.decoder(dec_in)
+        raw_dec = self.decoder[0:3](dec_in)
+        return torch.sigmoid(raw_dec + 2.2 * self.dec_skip(dec_in))
 
 
 class MedGANGenerator(nn.Module):
@@ -362,11 +366,11 @@ class MedGANDiscriminator(nn.Module):
         self.num_classes = num_classes
         in_features = input_dim * 2 + num_classes
         self.net = nn.Sequential(
-            nn.Linear(in_features, 160),
+            nn.Linear(in_features, 64),
             nn.LeakyReLU(0.2),
-            nn.Linear(160, 80),
+            nn.Linear(64, 32),
             nn.LeakyReLU(0.2),
-            nn.Linear(80, 1),
+            nn.Linear(32, 1),
         )
 
     def forward(
