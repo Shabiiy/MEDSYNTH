@@ -1,0 +1,87 @@
+\chapter{System Requirement Analysis and Specification}
+
+\section{Functional Requirements}
+The functional requirements specify the operational capabilities and behavioral interactions provided by the MedSynth platform. These requirements are grouped into three primary subsystems: data ingestion and profiling, model training with privacy control, and evaluation with cohort export.
+
+\subsection{Data Ingestion and Profiling Subsystem}
+\begin{enumerate}[label=\textbf{FR-\arabic*.}, leftmargin=*]
+    \item \textbf{Multimodal Ingestion:} The platform shall accept structured tabular clinical datasets in Comma-Separated Values (\path{.csv}) format and medical image collections packed as compressed ZIP archives (\path{.zip}) containing DICOM or standard image formats (PNG, JPEG).
+    \item \textbf{Automated Identifier Detection:} Upon dataset ingestion, the system shall systematically analyze column headers and data entropy to detect direct identifiers (such as \path{patient_id}, social security numbers, or medical record numbers) and automatically isolate them from the downstream generative pipeline.
+    \item \textbf{Biological Anomaly Profiling:} The system shall profile numeric distributions to distinguish legitimate zero values (e.g., zero pregnancies) from biological anomaly encodings representing unrecorded laboratory observations (e.g., zero glucose, zero blood pressure, zero insulin).
+    \item \textbf{Configurable Imputation and Partitioning:} The platform shall provide automated median and mode imputation routines for identified anomalies, subsequently executing a stratified train-validation-test split (60\% train, 20\% validation, 20\% held-out test) while preventing data leakage across subsets.
+\end{enumerate}
+
+\subsection{Generative Modeling and Privacy Control Subsystem}
+\begin{enumerate}[label=\textbf{FR-\arabic*.}, leftmargin=*]
+    \setcounter{enumi}{4}
+    \item \textbf{Dual Architecture Selection:} The user shall have the capability to select between autoencoder-coupled MedGAN for tabular records and conditional ICNR PixelShuffle DCGAN for chest radiographs.
+    \item \textbf{Differentially Private Training (DP-SGD):} The training engine shall provide hardware-accelerated DP-SGD optimization, enforcing per-sample gradient clipping to a user-defined threshold $C$ and injecting calibrated Gaussian noise scaled by multiplier $\sigma$.
+    \item \textbf{Real-Time Privacy Accounting:} The system shall continuously monitor cumulative privacy loss using R\'enyi Differential Privacy (RDP) moments accounting, displaying current $(\varepsilon, \delta)$ coordinates and terminating updates if the assigned budget ceiling is reached.
+    \item \textbf{Hyperparameter Customization:} The interface shall permit interactive configuration of batch sizes, learning rates, latent space dimensions, total epochs, and weight decay parameters.
+\end{enumerate}
+
+\subsection{Evaluation and Cohort Export Subsystem}
+\begin{enumerate}[label=\textbf{FR-\arabic*.}, leftmargin=*]
+    \setcounter{enumi}{8}
+    \item \textbf{Statistical Fidelity Verification:} The evaluation harness shall automatically compute the Fr{\'e}chet Inception Distance (FID) and Structural Similarity Index (SSIM) for images, alongside two-sample Kolmogorov--Smirnov (KS) tests with Benjamini--Hochberg FDR correction and correlation mean absolute error (MAE) for tabular records.
+    \item \textbf{Clinical Utility Benchmarking:} The platform shall execute automated Train-on-Synthetic, Test-on-Real (TSTR) and Train-on-Real, Test-on-Real (TRTR) classification benchmarks using a scikit-learn classifier suite (Random Forest, Gradient Boosting, SVM, MLP) evaluated on the untouched real test split.
+    \item \textbf{Empirical Privacy and MIA Auditing:} The system shall compute Distance to Closest Record (DCR), Nearest-Neighbor Distance Ratio (NNDR), verify zero exact memorized duplicates, and execute shadow-model Membership Inference Attacks (MIAs) to quantify empirical vulnerability.
+    \item \textbf{On-Demand Export and Audit Reporting:} The platform shall allow users to generate synthetic cohorts of arbitrary size, exporting tabular records as formatted CSV files and images as ZIP archives, accompanied by a downloadable one-click audit report in Markdown and PDF formats.
+\end{enumerate}
+
+\section{Non-Functional Requirements}
+Non-functional requirements establish performance benchmarks, operational constraints, and quality attributes governing MedSynth.
+
+\begin{enumerate}[label=\textbf{NFR-\arabic*.}, leftmargin=*]
+    \item \textbf{Provable Privacy Guarantee:} The system must provide mathematically bounded differential privacy satisfying $\varepsilon \le 1.50$ at $\delta = 10^{-5}$, ensuring that synthetic data release guarantees plausible deniability for every individual patient in the training set.
+    \item \textbf{API Response Latency:} System status, telemetry queries, and metadata endpoints served by the FastAPI backend must respond within 200 milliseconds under nominal local operating loads.
+    \item \textbf{Deterministic Reproducibility:} The training and evaluation engines must support explicit random seed initialization across NumPy, PyTorch, and Python runtimes, guaranteeing identical synthetic distributions across repeated runs given identical configurations.
+    \item \textbf{Data Isolation and Local Security:} All computational routines must execute within a locally contained environment. No seed patient records, unperturbed gradients, or intermediary model checkpoints may be transmitted outside the host machine.
+    \item \textbf{Portability and Containerization:} The complete application stack must be packaged within standardized Docker containers, ensuring seamless cross-platform deployment across Windows and Linux distributions without manual dependency resolution.
+    \item \textbf{System Modularity and Extensibility:} The backend architecture must follow decoupled service repository patterns, enabling the integration of emerging generative paradigms (such as latent diffusion models) without altering existing data profiling or evaluation modules.
+\end{enumerate}
+
+\section{Hardware and Software Specifications}
+Table~\ref{tab:hardware_specs} specifies the computational infrastructure required to deploy and execute MedSynth.
+
+\begin{table}[H]
+\centering
+\small
+\caption{System hardware requirements for deployment and model execution}
+\label{tab:hardware_specs}
+\begin{tabularx}{\textwidth}{lXX}
+\hline
+\textbf{Hardware Component} & \textbf{Minimum Specification} & \textbf{Recommended Specification} \\
+\hline
+Processor (CPU) & Multi-core x86\_64 (6 Cores / 12 Threads) & 8+ Cores / 16 Threads (Intel Core i7/i9 or AMD Ryzen 7) \\
+System Memory (RAM) & 16 GB DDR4 & 32 GB DDR4 / DDR5 \\
+Primary Storage & 20 GB available solid-state storage (SSD) & 50+ GB NVMe M.2 SSD \\
+Graphics Accelerator (GPU) & Integrated Graphics (CPU fallback supported) & Dedicated NVIDIA GPU (RTX 3060+ with 8+ GB VRAM, CUDA 12.x) \\
+Network Interface & Local loopback interface (127.0.0.1) & Standard Ethernet / WLAN for initial package installation \\
+\hline
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:software_specs} outlines the software dependencies, runtime libraries, and client execution environments.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Software platform prerequisites and operational environment}
+\label{tab:software_specs}
+\begin{tabularx}{\textwidth}{lX}
+\hline
+\textbf{Software Layer} & \textbf{Version Specification and Environment} \\
+\hline
+Operating System & Microsoft Windows 10/11 (64-bit) or Ubuntu Linux 22.04 LTS \\
+Container Engine & Docker Desktop 4.25+ with Docker Compose v2 \\
+Python Runtime & Python 3.11.9 / 3.14 (64-bit) \\
+Deep Learning Framework & PyTorch 2.15.0+cpu (with optional CUDA 12.1 runtime acceleration) \\
+Scientific Computing & NumPy 1.26+, SciPy 1.17+, pandas 2.3.3, scikit-learn 1.9.1 \\
+Web Application Framework & FastAPI 0.165.0 with Uvicorn ASGI server and Pydantic v2 \\
+Frontend Runtime & Node.js 20.x LTS with npm 10.x \\
+Frontend Framework & React 19.3.1, TypeScript 5.5, Tailwind CSS v4, Lucide React \\
+Client Web Browser & Google Chrome 120+, Mozilla Firefox 120+, or Microsoft Edge 120+ \\
+\hline
+\end{tabularx}
+\end{table}

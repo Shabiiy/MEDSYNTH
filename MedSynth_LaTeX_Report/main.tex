@@ -1,0 +1,280 @@
+\documentclass[12pt,a4paper]{report}
+
+% =========================================================
+% PAGE GEOMETRY
+% =========================================================
+\usepackage[
+    a4paper,
+    left=1.25in,
+    right=1.00in,
+    top=0.70in,
+    bottom=0.85in,
+    footskip=0.45in
+]{geometry}
+
+% =========================================================
+% PACKAGES
+% =========================================================
+\usepackage{graphicx}
+\usepackage{times}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,arrows.meta}
+\usepackage{setspace}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{amsmath,amssymb}
+\usepackage{url}
+\usepackage{ragged2e}
+\usepackage{fancyhdr}
+\usepackage{etoolbox}
+\usepackage{indentfirst}
+
+\hyphenation{MedSynth}
+
+% =========================================================
+% COLORS
+% =========================================================
+\definecolor{VTUBlue}{RGB}{45,82,125}
+
+% =========================================================
+% HYPERREF CONFIGURATION (Clickable citations, figures, sections)
+% =========================================================
+\usepackage[
+    colorlinks=true,
+    linkcolor=VTUBlue,
+    citecolor=VTUBlue,
+    urlcolor=VTUBlue,
+    filecolor=VTUBlue,
+    pdfborder={0 0 0},
+    breaklinks=true
+]{hyperref}
+
+% Bibliography with hyperref integration
+\usepackage[backend=biber,style=numeric,sorting=none,backref=true]{biblatex}
+\addbibresource{ref.bib}
+
+% Algorithms
+\usepackage{algorithm}
+\usepackage{algorithmic}
+
+% =========================================================
+% GENERAL FORMAT
+% =========================================================
+\setlength{\parindent}{15pt}
+\setlength{\parskip}{4pt}
+\onehalfspacing
+\renewcommand{\arraystretch}{1.2}
+
+% Continuous section flow within chapters:
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\fontsize{16}{20}\selectfont}
+  {\chaptertitlename\ \thechapter}{6pt}{\centering\fontsize{18}{22}\selectfont}
+\titlespacing*{\chapter}{0pt}{10pt}{20pt}
+
+\titleformat{\section}[hang]
+  {\normalfont\bfseries\fontsize{16}{20}\selectfont}
+  {\thesection\quad}{0pt}{\fontsize{16}{20}\selectfont}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+
+\titleformat{\subsection}[hang]
+  {\normalfont\bfseries\fontsize{14}{18}\selectfont}
+  {\thesubsection\quad}{0pt}{\fontsize{14}{18}\selectfont}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+
+% =========================================================
+% FIGURE / TABLE CAPTIONS
+% =========================================================
+\captionsetup[figure]{
+    font=normalsize,
+    labelfont=bf,
+    justification=centering
+}
+
+\captionsetup[table]{
+    font=normalsize,
+    labelfont=bf,
+    justification=centering
+}
+
+% =========================================================
+% LIST SETTINGS
+% =========================================================
+\setlist[itemize]{
+    leftmargin=0.40in,
+    itemsep=2pt,
+    topsep=2pt
+}
+
+% =========================================================
+% DOUBLE-LINE BORDER SETTINGS
+% =========================================================
+\newcommand{\DrawFullBorder}{%
+    % Outer thick rectangle
+    \draw[line width=2pt]
+        ([xshift=0.65in,yshift=-0.45in]current page.north west)
+        rectangle
+        ([xshift=-0.45in,yshift=0.45in]current page.south east);
+    % Inner thin rectangle
+    \draw[line width=1.5pt]
+        ([xshift=0.71in,yshift=-0.51in]current page.north west)
+        rectangle
+        ([xshift=-0.51in,yshift=0.51in]current page.south east);
+}
+
+\newcommand{\DrawMainBorder}{%
+    % Top outer thick + inner thin lines
+    \draw[line width=2pt]
+        ([xshift=1.25in,yshift=-0.76in]current page.north west) --
+        ([xshift=-1.0in,yshift=-0.76in]current page.north east);
+    \draw[line width=1.5pt]
+        ([xshift=1.25in,yshift=-0.80in]current page.north west) --
+        ([xshift=-1.0in,yshift=-0.80in]current page.north east);
+    % Bottom inner thin + outer thick lines
+    \draw[line width=1.5pt]
+        ([xshift=1.25in,yshift=0.90in]current page.south west) --
+        ([xshift=-1.0in,yshift=0.90in]current page.south east);
+    \draw[line width=2pt]
+        ([xshift=1.25in,yshift=0.86in]current page.south west) --
+        ([xshift=-1.0in,yshift=0.86in]current page.south east);
+}
+
+% ---------------------------------------------------------
+% PROJECT TITLE USED IN THE HEADER
+% ---------------------------------------------------------
+\newcommand{\ProjectTitle}{MEDSYNTH: PRIVACY-PRESERVING GENERATIVE FRAMEWORK}
+
+\newif\ifmainreport
+\mainreportfalse
+
+% Draw the border behind every page.
+\AddToHook{shipout/background}{%
+    \begin{tikzpicture}[remember picture,overlay]
+        \ifmainreport
+            \DrawMainBorder
+        \else
+            \DrawFullBorder
+        \fi
+    \end{tikzpicture}%
+}
+
+% =========================================================
+% HEADER / FOOTER
+% =========================================================
+\newcommand{\SetMainHeaderFooter}{%
+    \fancyhf{}
+    \fancyhead[R]{\fontsize{8}{10}\selectfont\textbf{\ProjectTitle}}
+    \fancyfoot[L]{\fontsize{9}{11}\selectfont Dept. of AIML $|$ YIT, Moodbidri}
+    \fancyfoot[R]{\fontsize{9}{11}\selectfont\thepage}
+    \renewcommand{\headrulewidth}{0pt}
+    \renewcommand{\footrulewidth}{0pt}
+    \setlength{\headheight}{16pt}
+    \fancyhfoffset[L]{0pt}
+    \fancyhfoffset[R]{0pt}
+}
+
+\fancypagestyle{mainreport}{%
+    \SetMainHeaderFooter
+}
+
+\fancypagestyle{plain}{%
+    \ifmainreport
+        \SetMainHeaderFooter
+    \else
+        \fancyhf{}
+        \fancyfoot[C]{\makebox[0pt][c]{\raisebox{60pt}{\fontsize{10}{12}\selectfont\thepage}}}
+        \renewcommand{\headrulewidth}{0pt}
+        \renewcommand{\footrulewidth}{0pt}
+    \fi
+}
+
+\fancypagestyle{preliminary}{%
+    \fancyhf{}
+    \fancyfoot[C]{\makebox[0pt][c]{\raisebox{60pt}{\fontsize{10}{12}\selectfont\thepage}}}
+    \renewcommand{\headrulewidth}{0pt}
+    \renewcommand{\footrulewidth}{0pt}
+}
+
+% =========================================================
+% DOCUMENT
+% =========================================================
+\begin{document}
+
+% FRONT PAGE
+\pagestyle{preliminary}
+\pagenumbering{gobble}
+\input{frontpage.tex}
+
+% CERTIFICATE
+\clearpage
+\pagenumbering{roman}
+\setcounter{page}{1}
+\input{certificate.tex}
+
+% DECLARATION
+\clearpage
+\input{declaration.tex}
+\addcontentsline{toc}{chapter}{Declaration}
+
+% ACKNOWLEDGEMENT
+\clearpage
+\input{acknowledgement.tex}
+\addcontentsline{toc}{chapter}{Acknowledgements}
+
+% ABSTRACT
+\clearpage
+\input{abstract.tex}
+\addcontentsline{toc}{chapter}{Abstract}
+
+% TABLE OF CONTENTS
+\clearpage
+\tableofcontents
+
+% LIST OF TABLES
+\clearpage
+\listoftables
+\addcontentsline{toc}{chapter}{\listtablename}
+
+% LIST OF FIGURES
+\clearpage
+\listoffigures
+\addcontentsline{toc}{chapter}{\listfigurename}
+
+% MAIN REPORT
+\clearpage
+\newgeometry{
+    left=1.25in,
+    right=1.0in,
+    top=0.96in,
+    bottom=1.02in,
+    headheight=16pt,
+    headsep=24pt,
+    footskip=26pt
+}
+\mainreporttrue
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\pagestyle{mainreport}
+
+\input{chapter1.tex}
+\input{chapter2.tex}
+\input{chapter3.tex}
+\input{chapter4.tex}
+\input{chapter5.tex}
+\input{chapter6.tex}
+\input{chapter7.tex}
+\input{chapter8.tex}
+\input{conclusion.tex}
+
+% REFERENCES
+\nocite{*}
+\printbibliography[heading=bibintoc]
+
+\end{document}

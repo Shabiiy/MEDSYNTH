@@ -1,0 +1,26 @@
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {4.1}{\ignorespaces Architectural pipeline of the MedSynth framework. The dashed feedback arrow indicates evaluation-driven hyperparameter refinement prior to cohort release.}}{15}{figure.caption.7}%
+\contentsline {figure}{\numberline {4.2}{\ignorespaces Dataset Laboratory interface: automated data profiling, identifier detection, and missing-value distribution analysis.}}{16}{figure.caption.8}%
+\contentsline {figure}{\numberline {4.3}{\ignorespaces Algorithmic flow of the DP-SGD optimization step, including per-sample clipping, calibrated Gaussian perturbation, and RDP budget accumulation.}}{20}{figure.caption.11}%
+\contentsline {figure}{\numberline {4.4}{\ignorespaces Model Training dashboard interface: real-time loss tracking and cumulative differential privacy budget consumption monitor.}}{21}{figure.caption.12}%
+\contentsline {figure}{\numberline {4.5}{\ignorespaces Research Overview dashboard displaying active jobs, system status, and synthesis metrics.}}{23}{figure.caption.15}%
+\contentsline {figure}{\numberline {4.6}{\ignorespaces Synthetic Generation interface for parameterized tabular and chest radiograph generation.}}{23}{figure.caption.16}%
+\contentsline {figure}{\numberline {4.7}{\ignorespaces Clinical and Technical Reports module: automated aggregation of fidelity, utility, and privacy metrics.}}{24}{figure.caption.17}%
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {6.1}{\ignorespaces Decoupled multi-tier system topology of the MedSynth framework.}}{31}{figure.caption.21}%
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {8.1}{\ignorespaces Dataset Laboratory numeric summary statistics for the Pima Indians Diabetes dataset, highlighting biological anomaly zeros.}}{40}{figure.caption.26}%
+\contentsline {figure}{\numberline {8.2}{\ignorespaces Pearson correlation matrix of the preprocessed Pima Indians Diabetes dataset.}}{40}{figure.caption.27}%
+\contentsline {figure}{\numberline {8.3}{\ignorespaces MedGAN training convergence curves and cumulative RDP privacy budget accumulation on the Pima dataset.}}{41}{figure.caption.28}%
+\contentsline {figure}{\numberline {8.4}{\ignorespaces Interactive preview of synthesized Pima patient cohort records.}}{42}{figure.caption.29}%
+\contentsline {figure}{\numberline {8.5}{\ignorespaces Comparison of authentic thoracic radiographs (top) and MedSynth synthetic radiographs (bottom) across Normal, Pneumonia, and Effusion classes.}}{43}{figure.caption.30}%
+\contentsline {figure}{\numberline {8.6}{\ignorespaces Column-wise Kolmogorov--Smirnov distributional drift analysis comparing authentic and synthetic tabular features.}}{44}{figure.caption.33}%
+\contentsline {figure}{\numberline {8.7}{\ignorespaces Radiograph evaluation dashboard reporting SSIM, FID proxy, and composite validation score.}}{45}{figure.caption.34}%
+\contentsline {figure}{\numberline {8.8}{\ignorespaces Clinical utility benchmark comparing TRTR baseline, TSTR synthetic training, and hybrid augmented diagnostic performance.}}{46}{figure.caption.36}%
+\contentsline {figure}{\numberline {8.9}{\ignorespaces Privacy Analysis dashboard displaying empirical distance metrics, exact-match audit, and MIA attack AUC scores.}}{47}{figure.caption.38}%
+\addvspace {10\p@ }

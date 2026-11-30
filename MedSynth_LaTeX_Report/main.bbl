@@ -1,0 +1,1365 @@
+% $ biblatex auxiliary file $
+% $ biblatex bbl format version 3.3 $
+% Do not modify the above lines!
+%
+% This is an auxiliary file used by the 'biblatex' package.
+% This file may safely be deleted. It will be recreated by
+% biber as required.
+%
+\begingroup
+\makeatletter
+\@ifundefined{ver@biblatex.sty}
+  {\@latex@error
+     {Missing 'biblatex' package}
+     {The bibliography requires the 'biblatex' package.}
+      \aftergroup\endinput}
+  {}
+\endgroup
+
+
+\refsection{0}
+  \datalist[entry]{none/global//global/global/global}
+    \entry{esteva2019guide}{article}{}{}
+      \name{author}{10}{}{%
+        {{hash=5243abb0865221bf8daee169b621b075}{%
+           family={Esteva},
+           familyi={E\bibinitperiod},
+           given={Andre},
+           giveni={A\bibinitperiod}}}%
+        {{hash=f70e284ac2fdb52ca01d6f1d215c7ff7}{%
+           family={Robicquet},
+           familyi={R\bibinitperiod},
+           given={Alexandre},
+           giveni={A\bibinitperiod}}}%
+        {{hash=6846cc99295752b57e920fdc36e377f2}{%
+           family={Ramsundar},
+           familyi={R\bibinitperiod},
+           given={Bharath},
+           giveni={B\bibinitperiod}}}%
+        {{hash=2e7fab79c30ca590cb9a99af964a32c9}{%
+           family={Kuleshov},
+           familyi={K\bibinitperiod},
+           given={Volodymyr},
+           giveni={V\bibinitperiod}}}%
+        {{hash=eae4f95dca634518facdac1f0f2ed499}{%
+           family={DePristo},
+           familyi={D\bibinitperiod},
+           given={Mark},
+           giveni={M\bibinitperiod}}}%
+        {{hash=09f014b4715b7c074f8a714f3ec3b96c}{%
+           family={Chou},
+           familyi={C\bibinitperiod},
+           given={Katherine},
+           giveni={K\bibinitperiod}}}%
+        {{hash=c946ba71c1be6268a6745acd9835260a}{%
+           family={Cui},
+           familyi={C\bibinitperiod},
+           given={Claire},
+           giveni={C\bibinitperiod}}}%
+        {{hash=3d11e6f2a0d0a1183b2cf62996525afc}{%
+           family={Corrado},
+           familyi={C\bibinitperiod},
+           given={Greg},
+           giveni={G\bibinitperiod}}}%
+        {{hash=5112ea130eadef0764fce0145b8b9f91}{%
+           family={Thrun},
+           familyi={T\bibinitperiod},
+           given={Sebastian},
+           giveni={S\bibinitperiod}}}%
+        {{hash=62f954323339abeba6c6a240e9d2855b}{%
+           family={Dean},
+           familyi={D\bibinitperiod},
+           given={Jeff},
+           giveni={J\bibinitperiod}}}%
+      }
+      \strng{namehash}{8996a2e2d5273de74158f688db6d25f7}
+      \strng{fullhash}{c70ac19e1eacc332b82d7c31b4ee63d9}
+      \strng{fullhashraw}{c70ac19e1eacc332b82d7c31b4ee63d9}
+      \strng{bibnamehash}{8996a2e2d5273de74158f688db6d25f7}
+      \strng{authorbibnamehash}{8996a2e2d5273de74158f688db6d25f7}
+      \strng{authornamehash}{8996a2e2d5273de74158f688db6d25f7}
+      \strng{authorfullhash}{c70ac19e1eacc332b82d7c31b4ee63d9}
+      \strng{authorfullhashraw}{c70ac19e1eacc332b82d7c31b4ee63d9}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{Nature Medicine}
+      \field{number}{1}
+      \field{title}{A Guide to Deep Learning in Healthcare}
+      \field{volume}{25}
+      \field{year}{2019}
+      \field{pages}{24\bibrangedash 29}
+      \range{pages}{6}
+      \verb{doi}
+      \verb 10.1038/s41591-018-0316-z
+      \endverb
+    \endentry
+    \entry{rajkomar2019machine}{article}{}{}
+      \name{author}{3}{}{%
+        {{hash=53f3ccede49a29888d944670cc29c5a7}{%
+           family={Rajkomar},
+           familyi={R\bibinitperiod},
+           given={Alvin},
+           giveni={A\bibinitperiod}}}%
+        {{hash=4aecfb0cc2e1e3b7899129fa2a94e2b8}{%
+           family={Dean},
+           familyi={D\bibinitperiod},
+           given={Jeffrey},
+           giveni={J\bibinitperiod}}}%
+        {{hash=fadd1dec0c0994685b67f97ed2493d0a}{%
+           family={Kohane},
+           familyi={K\bibinitperiod},
+           given={Isaac},
+           giveni={I\bibinitperiod}}}%
+      }
+      \strng{namehash}{50c0ec5dfd067f3f6f77150e7200a71f}
+      \strng{fullhash}{50c0ec5dfd067f3f6f77150e7200a71f}
+      \strng{fullhashraw}{50c0ec5dfd067f3f6f77150e7200a71f}
+      \strng{bibnamehash}{50c0ec5dfd067f3f6f77150e7200a71f}
+      \strng{authorbibnamehash}{50c0ec5dfd067f3f6f77150e7200a71f}
+      \strng{authornamehash}{50c0ec5dfd067f3f6f77150e7200a71f}
+      \strng{authorfullhash}{50c0ec5dfd067f3f6f77150e7200a71f}
+      \strng{authorfullhashraw}{50c0ec5dfd067f3f6f77150e7200a71f}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{New England Journal of Medicine}
+      \field{number}{14}
+      \field{title}{Machine Learning in Medicine}
+      \field{volume}{380}
+      \field{year}{2019}
+      \field{pages}{1347\bibrangedash 1358}
+      \range{pages}{12}
+      \verb{doi}
+      \verb 10.1056/NEJMra1814259
+      \endverb
+    \endentry
+    \entry{sweeney2000simple}{report}{}{}
+      \name{author}{1}{}{%
+        {{hash=4b70cbf7a64d719bc32e412248e3ff64}{%
+           family={Sweeney},
+           familyi={S\bibinitperiod},
+           given={Latanya},
+           giveni={L\bibinitperiod}}}%
+      }
+      \list{institution}{1}{%
+        {Carnegie Mellon University, Data Privacy Working Paper 3}%
+      }
+      \strng{namehash}{4b70cbf7a64d719bc32e412248e3ff64}
+      \strng{fullhash}{4b70cbf7a64d719bc32e412248e3ff64}
+      \strng{fullhashraw}{4b70cbf7a64d719bc32e412248e3ff64}
+      \strng{bibnamehash}{4b70cbf7a64d719bc32e412248e3ff64}
+      \strng{authorbibnamehash}{4b70cbf7a64d719bc32e412248e3ff64}
+      \strng{authornamehash}{4b70cbf7a64d719bc32e412248e3ff64}
+      \strng{authorfullhash}{4b70cbf7a64d719bc32e412248e3ff64}
+      \strng{authorfullhashraw}{4b70cbf7a64d719bc32e412248e3ff64}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{Simple Demographics Often Identify People Uniquely}
+      \field{type}{techreport}
+      \field{year}{2000}
+    \endentry
+    \entry{rocher2019estimating}{article}{}{}
+      \name{author}{3}{}{%
+        {{hash=29a93f6b77d7e67d2556bedf42abc87a}{%
+           family={Rocher},
+           familyi={R\bibinitperiod},
+           given={Luc},
+           giveni={L\bibinitperiod}}}%
+        {{hash=4e3ef0e399e28c89a073b369d80fb89f}{%
+           family={Hendrickx},
+           familyi={H\bibinitperiod},
+           given={Julien\bibnamedelima M.},
+           giveni={J\bibinitperiod\bibinitdelim M\bibinitperiod}}}%
+        {{hash=4e5276a09e5b94bbc6b688c6507bf1ad}{%
+           family={Montjoye},
+           familyi={M\bibinitperiod},
+           given={Yves-Alexandre},
+           giveni={Y\bibinithyphendelim A\bibinitperiod},
+           prefix={de},
+           prefixi={d\bibinitperiod}}}%
+      }
+      \strng{namehash}{3560df5d59738e0596786b4096796601}
+      \strng{fullhash}{3560df5d59738e0596786b4096796601}
+      \strng{fullhashraw}{3560df5d59738e0596786b4096796601}
+      \strng{bibnamehash}{3560df5d59738e0596786b4096796601}
+      \strng{authorbibnamehash}{3560df5d59738e0596786b4096796601}
+      \strng{authornamehash}{3560df5d59738e0596786b4096796601}
+      \strng{authorfullhash}{3560df5d59738e0596786b4096796601}
+      \strng{authorfullhashraw}{3560df5d59738e0596786b4096796601}
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{Nature Communications}
+      \field{title}{Estimating the Success of Re-identifications in Incomplete Datasets Using Generative Models}
+      \field{volume}{10}
+      \field{year}{2019}
+      \field{pages}{3069}
+      \range{pages}{1}
+      \verb{doi}
+      \verb 10.1038/s41467-019-10933-3
+      \endverb
+    \endentry
+    \entry{packhauser2022deep}{article}{}{}
+      \true{moreauthor}
+      \true{morelabelname}
+      \name{author}{3}{}{%
+        {{hash=20c1bdfd62875ff00765664df3d1a01e}{%
+           family={Packhäuser},
+           familyi={P\bibinitperiod},
+           given={Kai},
+           giveni={K\bibinitperiod}}}%
+        {{hash=a2ae2c9651dfc6d5135362de25439f7e}{%
+           family={Gründl},
+           familyi={G\bibinitperiod},
+           given={Sebastian},
+           giveni={S\bibinitperiod}}}%
+        {{hash=462bec118e0475bc2b76640102589b78}{%
+           family={Maier},
+           familyi={M\bibinitperiod},
+           given={Andreas},
+           giveni={A\bibinitperiod}}}%
+      }
+      \strng{namehash}{5604197cdaed6b8665529630fb5c3a6e}
+      \strng{fullhash}{5604197cdaed6b8665529630fb5c3a6e}
+      \strng{fullhashraw}{5604197cdaed6b8665529630fb5c3a6e}
+      \strng{bibnamehash}{5604197cdaed6b8665529630fb5c3a6e}
+      \strng{authorbibnamehash}{5604197cdaed6b8665529630fb5c3a6e}
+      \strng{authornamehash}{5604197cdaed6b8665529630fb5c3a6e}
+      \strng{authorfullhash}{5604197cdaed6b8665529630fb5c3a6e}
+      \strng{authorfullhashraw}{5604197cdaed6b8665529630fb5c3a6e}
+      \field{sortinit}{4}
+      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{Scientific Reports}
+      \field{title}{Deep Learning-Based Patient Re-identification Is Able to Exploit the Biometric Nature of Medical Chest X-ray Data}
+      \field{volume}{12}
+      \field{year}{2022}
+      \field{pages}{14851}
+      \range{pages}{1}
+      \verb{doi}
+      \verb 10.1038/s41598-022-19010-3
+      \endverb
+    \endentry
+    \entry{goodfellow2014generative}{inproceedings}{}{}
+      \name{author}{8}{}{%
+        {{hash=5d2585c11210cf1d4512e6e0a03ec315}{%
+           family={Goodfellow},
+           familyi={G\bibinitperiod},
+           given={Ian},
+           giveni={I\bibinitperiod}}}%
+        {{hash=a341d25f80a8118cdbb90b272adc8b4f}{%
+           family={Pouget-Abadie},
+           familyi={P\bibinithyphendelim A\bibinitperiod},
+           given={Jean},
+           giveni={J\bibinitperiod}}}%
+        {{hash=9e80f4779b032f68a6106e1424345450}{%
+           family={Mirza},
+           familyi={M\bibinitperiod},
+           given={Mehdi},
+           giveni={M\bibinitperiod}}}%
+        {{hash=743dd6cdaa6639320289d219d351d7b7}{%
+           family={Xu},
+           familyi={X\bibinitperiod},
+           given={Bing},
+           giveni={B\bibinitperiod}}}%
+        {{hash=e8151f1b8f85a048cacb34f374ec922b}{%
+           family={Warde-Farley},
+           familyi={W\bibinithyphendelim F\bibinitperiod},
+           given={David},
+           giveni={D\bibinitperiod}}}%
+        {{hash=9ca00ffd7cc35f7cfb8f698aa9239c76}{%
+           family={Ozair},
+           familyi={O\bibinitperiod},
+           given={Sherjil},
+           giveni={S\bibinitperiod}}}%
+        {{hash=ccec1ccd2e1aa86960eb2e872c6b7020}{%
+           family={Courville},
+           familyi={C\bibinitperiod},
+           given={Aaron},
+           giveni={A\bibinitperiod}}}%
+        {{hash=40a8e4774982146adc2688546f54efb2}{%
+           family={Bengio},
+           familyi={B\bibinitperiod},
+           given={Yoshua},
+           giveni={Y\bibinitperiod}}}%
+      }
+      \strng{namehash}{d17e6557c5836d2d978179999ea1037f}
+      \strng{fullhash}{fa2b4fb373e75fcf07b4b987e4507545}
+      \strng{fullhashraw}{fa2b4fb373e75fcf07b4b987e4507545}
+      \strng{bibnamehash}{d17e6557c5836d2d978179999ea1037f}
+      \strng{authorbibnamehash}{d17e6557c5836d2d978179999ea1037f}
+      \strng{authornamehash}{d17e6557c5836d2d978179999ea1037f}
+      \strng{authorfullhash}{fa2b4fb373e75fcf07b4b987e4507545}
+      \strng{authorfullhashraw}{fa2b4fb373e75fcf07b4b987e4507545}
+      \field{sortinit}{5}
+      \field{sortinithash}{20e9b4b0b173788c5dace24730f47d8c}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{Advances in Neural Information Processing Systems (NeurIPS)}
+      \field{title}{Generative Adversarial Nets}
+      \field{volume}{27}
+      \field{year}{2014}
+      \field{pages}{2672\bibrangedash 2680}
+      \range{pages}{9}
+    \endentry
+    \entry{fridadar2018synthetic}{inproceedings}{}{}
+      \name{author}{5}{}{%
+        {{hash=fe3de647e9ba80c1d4634b901e4405a1}{%
+           family={Frid-Adar},
+           familyi={F\bibinithyphendelim A\bibinitperiod},
+           given={Maayan},
+           giveni={M\bibinitperiod}}}%
+        {{hash=a6402e9a1b0b5eadf3fe93169afa8b39}{%
+           family={Klang},
+           familyi={K\bibinitperiod},
+           given={Eyal},
+           giveni={E\bibinitperiod}}}%
+        {{hash=7d6d583793356165621604625ee9afba}{%
+           family={Amitai},
+           familyi={A\bibinitperiod},
+           given={Michal},
+           giveni={M\bibinitperiod}}}%
+        {{hash=61ffa1afeaed1680543a9a0cb90072e4}{%
+           family={Goldberger},
+           familyi={G\bibinitperiod},
+           given={Jacob},
+           giveni={J\bibinitperiod}}}%
+        {{hash=14f1672020cd25738b921bc08e68e5a7}{%
+           family={Greenspan},
+           familyi={G\bibinitperiod},
+           given={Hayit},
+           giveni={H\bibinitperiod}}}%
+      }
+      \strng{namehash}{23f7c44598462f68cd6827ba95d793da}
+      \strng{fullhash}{2aa2da8b258df101369ec76bbcaa2362}
+      \strng{fullhashraw}{2aa2da8b258df101369ec76bbcaa2362}
+      \strng{bibnamehash}{23f7c44598462f68cd6827ba95d793da}
+      \strng{authorbibnamehash}{23f7c44598462f68cd6827ba95d793da}
+      \strng{authornamehash}{23f7c44598462f68cd6827ba95d793da}
+      \strng{authorfullhash}{2aa2da8b258df101369ec76bbcaa2362}
+      \strng{authorfullhashraw}{2aa2da8b258df101369ec76bbcaa2362}
+      \field{sortinit}{6}
+      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{IEEE 15th International Symposium on Biomedical Imaging (ISBI)}
+      \field{title}{Synthetic Data Augmentation Using GAN for Improved Liver Lesion Classification}
+      \field{year}{2018}
+      \field{pages}{289\bibrangedash 293}
+      \range{pages}{5}
+      \verb{doi}
+      \verb 10.1109/ISBI.2018.8363576
+      \endverb
+    \endentry
+    \entry{choi2017generating}{inproceedings}{}{}
+      \name{author}{6}{}{%
+        {{hash=3246e33a021896545e817132027c175f}{%
+           family={Choi},
+           familyi={C\bibinitperiod},
+           given={Edward},
+           giveni={E\bibinitperiod}}}%
+        {{hash=2f9503ba9b3f3e5e3f39ed14b8f490b9}{%
+           family={Biswal},
+           familyi={B\bibinitperiod},
+           given={Siddharth},
+           giveni={S\bibinitperiod}}}%
+        {{hash=9da98de91307fdbcb889243f9eb751d8}{%
+           family={Malin},
+           familyi={M\bibinitperiod},
+           given={Bradley},
+           giveni={B\bibinitperiod}}}%
+        {{hash=cd89e2ae1bc3f1eb5a7e04f186a1450d}{%
+           family={Duke},
+           familyi={D\bibinitperiod},
+           given={Jon},
+           giveni={J\bibinitperiod}}}%
+        {{hash=2f020e7cd116e83bc6ab21694e2d72b5}{%
+           family={Stewart},
+           familyi={S\bibinitperiod},
+           given={Walter\bibnamedelima F.},
+           giveni={W\bibinitperiod\bibinitdelim F\bibinitperiod}}}%
+        {{hash=a1b0869dc74267b9c5cd955132f0ef7d}{%
+           family={Sun},
+           familyi={S\bibinitperiod},
+           given={Jimeng},
+           giveni={J\bibinitperiod}}}%
+      }
+      \strng{namehash}{abebd1aed40c41a2e88cffdfe0582a57}
+      \strng{fullhash}{10eb2946de3798cf74ffe09346706133}
+      \strng{fullhashraw}{10eb2946de3798cf74ffe09346706133}
+      \strng{bibnamehash}{abebd1aed40c41a2e88cffdfe0582a57}
+      \strng{authorbibnamehash}{abebd1aed40c41a2e88cffdfe0582a57}
+      \strng{authornamehash}{abebd1aed40c41a2e88cffdfe0582a57}
+      \strng{authorfullhash}{10eb2946de3798cf74ffe09346706133}
+      \strng{authorfullhashraw}{10eb2946de3798cf74ffe09346706133}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{Proceedings of the Machine Learning for Healthcare Conference}
+      \field{title}{Generating Multi-label Discrete Patient Records Using Generative Adversarial Networks}
+      \field{volume}{68}
+      \field{year}{2017}
+      \field{pages}{286\bibrangedash 305}
+      \range{pages}{20}
+    \endentry
+    \entry{shokri2017membership}{inproceedings}{}{}
+      \name{author}{4}{}{%
+        {{hash=fcd1e648e4facf942e34fc13811d6a6e}{%
+           family={Shokri},
+           familyi={S\bibinitperiod},
+           given={Reza},
+           giveni={R\bibinitperiod}}}%
+        {{hash=3864d523a96cfd19ab9aef11e8671c11}{%
+           family={Stronati},
+           familyi={S\bibinitperiod},
+           given={Marco},
+           giveni={M\bibinitperiod}}}%
+        {{hash=b4778984f6540634409611e0c5414b03}{%
+           family={Song},
+           familyi={S\bibinitperiod},
+           given={Congzheng},
+           giveni={C\bibinitperiod}}}%
+        {{hash=29abef6d5f9ba10547dab2eee5bceb2e}{%
+           family={Shmatikov},
+           familyi={S\bibinitperiod},
+           given={Vitaly},
+           giveni={V\bibinitperiod}}}%
+      }
+      \strng{namehash}{697980f5e57fb775b05597f64b0abf88}
+      \strng{fullhash}{c4e315fd34ac758a7e694a6ad5300f7b}
+      \strng{fullhashraw}{c4e315fd34ac758a7e694a6ad5300f7b}
+      \strng{bibnamehash}{697980f5e57fb775b05597f64b0abf88}
+      \strng{authorbibnamehash}{697980f5e57fb775b05597f64b0abf88}
+      \strng{authornamehash}{697980f5e57fb775b05597f64b0abf88}
+      \strng{authorfullhash}{c4e315fd34ac758a7e694a6ad5300f7b}
+      \strng{authorfullhashraw}{c4e315fd34ac758a7e694a6ad5300f7b}
+      \field{sortinit}{8}
+      \field{sortinithash}{a231b008ebf0ecbe0b4d96dcc159445f}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{IEEE Symposium on Security and Privacy (SP)}
+      \field{title}{Membership Inference Attacks Against Machine Learning Models}
+      \field{year}{2017}
+      \field{pages}{3\bibrangedash 18}
+      \range{pages}{16}
+      \verb{doi}
+      \verb 10.1109/SP.2017.41
+      \endverb
+    \endentry
+    \entry{dwork2006differential}{inproceedings}{}{}
+      \name{author}{1}{}{%
+        {{hash=c6d8866083f4c03af5e37e032df87089}{%
+           family={Dwork},
+           familyi={D\bibinitperiod},
+           given={Cynthia},
+           giveni={C\bibinitperiod}}}%
+      }
+      \list{publisher}{1}{%
+        {Springer}%
+      }
+      \strng{namehash}{c6d8866083f4c03af5e37e032df87089}
+      \strng{fullhash}{c6d8866083f4c03af5e37e032df87089}
+      \strng{fullhashraw}{c6d8866083f4c03af5e37e032df87089}
+      \strng{bibnamehash}{c6d8866083f4c03af5e37e032df87089}
+      \strng{authorbibnamehash}{c6d8866083f4c03af5e37e032df87089}
+      \strng{authornamehash}{c6d8866083f4c03af5e37e032df87089}
+      \strng{authorfullhash}{c6d8866083f4c03af5e37e032df87089}
+      \strng{authorfullhashraw}{c6d8866083f4c03af5e37e032df87089}
+      \field{sortinit}{9}
+      \field{sortinithash}{0a5ebc79d83c96b6579069544c73c7d4}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{Automata, Languages and Programming (ICALP)}
+      \field{series}{Lecture Notes in Computer Science}
+      \field{title}{Differential Privacy}
+      \field{volume}{4052}
+      \field{year}{2006}
+      \field{pages}{1\bibrangedash 12}
+      \range{pages}{12}
+    \endentry
+    \entry{abadi2016deep}{inproceedings}{}{}
+      \name{author}{7}{}{%
+        {{hash=f39ffee58f8a71d84d8b13c05804b2cc}{%
+           family={Abadi},
+           familyi={A\bibinitperiod},
+           given={Martin},
+           giveni={M\bibinitperiod}}}%
+        {{hash=25446ff761c3633df18431097f7205ca}{%
+           family={Chu},
+           familyi={C\bibinitperiod},
+           given={Andy},
+           giveni={A\bibinitperiod}}}%
+        {{hash=5d2585c11210cf1d4512e6e0a03ec315}{%
+           family={Goodfellow},
+           familyi={G\bibinitperiod},
+           given={Ian},
+           giveni={I\bibinitperiod}}}%
+        {{hash=707fa44f08f047ab822f84fe38c69dfb}{%
+           family={McMahan},
+           familyi={M\bibinitperiod},
+           given={H.\bibnamedelimi Brendan},
+           giveni={H\bibinitperiod\bibinitdelim B\bibinitperiod}}}%
+        {{hash=2eea0075441c4e9acfc378c1345323f2}{%
+           family={Mironov},
+           familyi={M\bibinitperiod},
+           given={Ilya},
+           giveni={I\bibinitperiod}}}%
+        {{hash=1754a40f9d600dea756c1dd1047ce170}{%
+           family={Talwar},
+           familyi={T\bibinitperiod},
+           given={Kunal},
+           giveni={K\bibinitperiod}}}%
+        {{hash=32a08717e0d6dcde59bc98b96800ed6c}{%
+           family={Zhang},
+           familyi={Z\bibinitperiod},
+           given={Li},
+           giveni={L\bibinitperiod}}}%
+      }
+      \strng{namehash}{1cf6f3c19f4fd018f06a8f6a49bc4394}
+      \strng{fullhash}{6789995b8049ab2d061a5a6e71e0d100}
+      \strng{fullhashraw}{6789995b8049ab2d061a5a6e71e0d100}
+      \strng{bibnamehash}{1cf6f3c19f4fd018f06a8f6a49bc4394}
+      \strng{authorbibnamehash}{1cf6f3c19f4fd018f06a8f6a49bc4394}
+      \strng{authornamehash}{1cf6f3c19f4fd018f06a8f6a49bc4394}
+      \strng{authorfullhash}{6789995b8049ab2d061a5a6e71e0d100}
+      \strng{authorfullhashraw}{6789995b8049ab2d061a5a6e71e0d100}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{Proceedings of the 2016 ACM SIGSAC Conference on Computer and Communications Security (CCS)}
+      \field{title}{Deep Learning with Differential Privacy}
+      \field{year}{2016}
+      \field{pages}{308\bibrangedash 318}
+      \range{pages}{11}
+      \verb{doi}
+      \verb 10.1145/2976749.2978318
+      \endverb
+    \endentry
+    \entry{zhu2017unpaired}{inproceedings}{}{}
+      \name{author}{4}{}{%
+        {{hash=9fbb4b31963f07f34a13b375b4997338}{%
+           family={Zhu},
+           familyi={Z\bibinitperiod},
+           given={Jun-Yan},
+           giveni={J\bibinithyphendelim Y\bibinitperiod}}}%
+        {{hash=b036e0ed5c21929ab46890b9a1033163}{%
+           family={Park},
+           familyi={P\bibinitperiod},
+           given={Taesung},
+           giveni={T\bibinitperiod}}}%
+        {{hash=cae9f806bc99a5f19fadea538fc2db04}{%
+           family={Isola},
+           familyi={I\bibinitperiod},
+           given={Phillip},
+           giveni={P\bibinitperiod}}}%
+        {{hash=5a663b27298722834a8cf09bb93d8c94}{%
+           family={Efros},
+           familyi={E\bibinitperiod},
+           given={Alexei\bibnamedelima A.},
+           giveni={A\bibinitperiod\bibinitdelim A\bibinitperiod}}}%
+      }
+      \strng{namehash}{6bbc73cad9d67ffe67a198aaeed8ce61}
+      \strng{fullhash}{69bc0b2da0c2e1bc9b8395c1d38556bb}
+      \strng{fullhashraw}{69bc0b2da0c2e1bc9b8395c1d38556bb}
+      \strng{bibnamehash}{6bbc73cad9d67ffe67a198aaeed8ce61}
+      \strng{authorbibnamehash}{6bbc73cad9d67ffe67a198aaeed8ce61}
+      \strng{authornamehash}{6bbc73cad9d67ffe67a198aaeed8ce61}
+      \strng{authorfullhash}{69bc0b2da0c2e1bc9b8395c1d38556bb}
+      \strng{authorfullhashraw}{69bc0b2da0c2e1bc9b8395c1d38556bb}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{Proceedings of the IEEE International Conference on Computer Vision (ICCV)}
+      \field{title}{Unpaired Image-to-Image Translation Using Cycle-Consistent Adversarial Networks}
+      \field{year}{2017}
+      \field{pages}{2223\bibrangedash 2232}
+      \range{pages}{10}
+    \endentry
+    \entry{wolterink2017deep}{incollection}{}{}
+      \name{author}{6}{}{%
+        {{hash=d1e6675d579dc919aa911446621d7978}{%
+           family={Wolterink},
+           familyi={W\bibinitperiod},
+           given={Jelmer\bibnamedelima M.},
+           giveni={J\bibinitperiod\bibinitdelim M\bibinitperiod}}}%
+        {{hash=4610f41d64cf09f3613aef9bc4a46cbf}{%
+           family={Dinkla},
+           familyi={D\bibinitperiod},
+           given={Anna\bibnamedelima M.},
+           giveni={A\bibinitperiod\bibinitdelim M\bibinitperiod}}}%
+        {{hash=df62cf1e7553a2db0cdb69127f061e0f}{%
+           family={Savenije},
+           familyi={S\bibinitperiod},
+           given={Mark\bibnamedelimb H.\bibnamedelimi F.},
+           giveni={M\bibinitperiod\bibinitdelim H\bibinitperiod\bibinitdelim F\bibinitperiod}}}%
+        {{hash=359bcec5b6ae40021952f3276e03a3e4}{%
+           family={Seevinck},
+           familyi={S\bibinitperiod},
+           given={Peter\bibnamedelima R.},
+           giveni={P\bibinitperiod\bibinitdelim R\bibinitperiod}}}%
+        {{hash=6418d3f3ef597bd2da85b3ea2e6b5a9e}{%
+           family={Berg},
+           familyi={B\bibinitperiod},
+           given={Cornelis\bibnamedelimb A.\bibnamedelimi T.},
+           giveni={C\bibinitperiod\bibinitdelim A\bibinitperiod\bibinitdelim T\bibinitperiod},
+           prefix={van\bibnamedelima den},
+           prefixi={v\bibinitperiod\bibinitdelim d\bibinitperiod}}}%
+        {{hash=e70800664d78d9c3fde25ff642d1ae22}{%
+           family={Išgum},
+           familyi={I\bibinitperiod},
+           given={Ivana},
+           giveni={I\bibinitperiod}}}%
+      }
+      \list{publisher}{1}{%
+        {Springer}%
+      }
+      \strng{namehash}{72baf2455d0f43e7dafdf64ee50369c1}
+      \strng{fullhash}{276027dc93e0436304f5ed3f8ae1d876}
+      \strng{fullhashraw}{276027dc93e0436304f5ed3f8ae1d876}
+      \strng{bibnamehash}{72baf2455d0f43e7dafdf64ee50369c1}
+      \strng{authorbibnamehash}{72baf2455d0f43e7dafdf64ee50369c1}
+      \strng{authornamehash}{72baf2455d0f43e7dafdf64ee50369c1}
+      \strng{authorfullhash}{276027dc93e0436304f5ed3f8ae1d876}
+      \strng{authorfullhashraw}{276027dc93e0436304f5ed3f8ae1d876}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{Simulation and Synthesis in Medical Imaging (SASHIMI)}
+      \field{series}{Lecture Notes in Computer Science}
+      \field{title}{Deep MR to CT Synthesis Using Unpaired Data}
+      \field{volume}{10557}
+      \field{year}{2017}
+      \field{pages}{14\bibrangedash 23}
+      \range{pages}{10}
+    \endentry
+    \entry{xu2019modeling}{inproceedings}{}{}
+      \name{author}{4}{}{%
+        {{hash=8988e4206730ffa0ecb54886c691cb99}{%
+           family={Xu},
+           familyi={X\bibinitperiod},
+           given={Lei},
+           giveni={L\bibinitperiod}}}%
+        {{hash=9b7d039212d2a868783eb4bb06bff6f9}{%
+           family={Skoularidou},
+           familyi={S\bibinitperiod},
+           given={Maria},
+           giveni={M\bibinitperiod}}}%
+        {{hash=527f364b42d113d775f7544121609c0d}{%
+           family={Cuesta-Infante},
+           familyi={C\bibinithyphendelim I\bibinitperiod},
+           given={Alfredo},
+           giveni={A\bibinitperiod}}}%
+        {{hash=4f9e11fe0b69785748cd8f7d4a672635}{%
+           family={Veeramachaneni},
+           familyi={V\bibinitperiod},
+           given={Kalyan},
+           giveni={K\bibinitperiod}}}%
+      }
+      \strng{namehash}{0eb2e16d3f5307a1503547a934c8507f}
+      \strng{fullhash}{3792517035f5fe89bd748213690f37e1}
+      \strng{fullhashraw}{3792517035f5fe89bd748213690f37e1}
+      \strng{bibnamehash}{0eb2e16d3f5307a1503547a934c8507f}
+      \strng{authorbibnamehash}{0eb2e16d3f5307a1503547a934c8507f}
+      \strng{authornamehash}{0eb2e16d3f5307a1503547a934c8507f}
+      \strng{authorfullhash}{3792517035f5fe89bd748213690f37e1}
+      \strng{authorfullhashraw}{3792517035f5fe89bd748213690f37e1}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{Advances in Neural Information Processing Systems (NeurIPS)}
+      \field{title}{Modeling Tabular Data Using Conditional GAN}
+      \field{volume}{32}
+      \field{year}{2019}
+      \field{pages}{7335\bibrangedash 7345}
+      \range{pages}{11}
+    \endentry
+    \entry{hayes2019logan}{article}{}{}
+      \name{author}{4}{}{%
+        {{hash=a4ae9103a3b7f4f0153caee2cc2228d5}{%
+           family={Hayes},
+           familyi={H\bibinitperiod},
+           given={Jamie},
+           giveni={J\bibinitperiod}}}%
+        {{hash=5cc90e3164264c34ee923b1dd4954023}{%
+           family={Melis},
+           familyi={M\bibinitperiod},
+           given={Luca},
+           giveni={L\bibinitperiod}}}%
+        {{hash=c2c6fac9d2b8a325b4e9e7ee69c17da2}{%
+           family={Danezis},
+           familyi={D\bibinitperiod},
+           given={George},
+           giveni={G\bibinitperiod}}}%
+        {{hash=033c5fb9769ba7ff367dd1dea6a86845}{%
+           family={De\bibnamedelima Cristofaro},
+           familyi={D\bibinitperiod\bibinitdelim C\bibinitperiod},
+           given={Emiliano},
+           giveni={E\bibinitperiod}}}%
+      }
+      \strng{namehash}{a99361d49ce023d6ae8c4a9c6f523722}
+      \strng{fullhash}{49eacac580bc8cf0977a84292cec4171}
+      \strng{fullhashraw}{49eacac580bc8cf0977a84292cec4171}
+      \strng{bibnamehash}{a99361d49ce023d6ae8c4a9c6f523722}
+      \strng{authorbibnamehash}{a99361d49ce023d6ae8c4a9c6f523722}
+      \strng{authornamehash}{a99361d49ce023d6ae8c4a9c6f523722}
+      \strng{authorfullhash}{49eacac580bc8cf0977a84292cec4171}
+      \strng{authorfullhashraw}{49eacac580bc8cf0977a84292cec4171}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{Proceedings on Privacy Enhancing Technologies}
+      \field{number}{1}
+      \field{title}{LOGAN: Membership Inference Attacks Against Generative Models}
+      \field{volume}{2019}
+      \field{year}{2019}
+      \field{pages}{133\bibrangedash 152}
+      \range{pages}{20}
+      \verb{doi}
+      \verb 10.2478/popets-2019-0008
+      \endverb
+    \endentry
+    \entry{xie2018differentially}{article}{}{}
+      \name{author}{5}{}{%
+        {{hash=13a902f7b2ad1b21ac2ec69bc1d97eec}{%
+           family={Xie},
+           familyi={X\bibinitperiod},
+           given={Liyang},
+           giveni={L\bibinitperiod}}}%
+        {{hash=1ffd47a7b35d1cd27bf71f7d817ef987}{%
+           family={Lin},
+           familyi={L\bibinitperiod},
+           given={Kaixiang},
+           giveni={K\bibinitperiod}}}%
+        {{hash=4914ed000e76ff5797f091ad4da80f08}{%
+           family={Wang},
+           familyi={W\bibinitperiod},
+           given={Shu},
+           giveni={S\bibinitperiod}}}%
+        {{hash=60af9bc009f709103e587bb92cee1cda}{%
+           family={Wang},
+           familyi={W\bibinitperiod},
+           given={Fei},
+           giveni={F\bibinitperiod}}}%
+        {{hash=dc052a305aff8c80b5b2c417f269f10d}{%
+           family={Zhou},
+           familyi={Z\bibinitperiod},
+           given={Jiayu},
+           giveni={J\bibinitperiod}}}%
+      }
+      \strng{namehash}{e3937e9312553aee7d48f36f42c22e2c}
+      \strng{fullhash}{4c4c075c4128a232e6c560b7a4455cbc}
+      \strng{fullhashraw}{4c4c075c4128a232e6c560b7a4455cbc}
+      \strng{bibnamehash}{e3937e9312553aee7d48f36f42c22e2c}
+      \strng{authorbibnamehash}{e3937e9312553aee7d48f36f42c22e2c}
+      \strng{authornamehash}{e3937e9312553aee7d48f36f42c22e2c}
+      \strng{authorfullhash}{4c4c075c4128a232e6c560b7a4455cbc}
+      \strng{authorfullhashraw}{4c4c075c4128a232e6c560b7a4455cbc}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{arXiv preprint arXiv:1802.06739}
+      \field{title}{Differentially Private Generative Adversarial Network}
+      \field{year}{2018}
+    \endentry
+    \entry{jordon2019pategan}{inproceedings}{}{}
+      \name{author}{3}{}{%
+        {{hash=dc1b699df1b7fc62600a7ab386ec0982}{%
+           family={Jordon},
+           familyi={J\bibinitperiod},
+           given={James},
+           giveni={J\bibinitperiod}}}%
+        {{hash=7b5738a87e11e248e9c5a24b5b0f0769}{%
+           family={Yoon},
+           familyi={Y\bibinitperiod},
+           given={Jinsung},
+           giveni={J\bibinitperiod}}}%
+        {{hash=44c5ebc1d90d166c1418c35650bdd2ef}{%
+           family={Schaar},
+           familyi={S\bibinitperiod},
+           given={Mihaela},
+           giveni={M\bibinitperiod},
+           prefix={van\bibnamedelima der},
+           prefixi={v\bibinitperiod\bibinitdelim d\bibinitperiod}}}%
+      }
+      \strng{namehash}{3b2066664e720cb5c6922d72754804b6}
+      \strng{fullhash}{3b2066664e720cb5c6922d72754804b6}
+      \strng{fullhashraw}{3b2066664e720cb5c6922d72754804b6}
+      \strng{bibnamehash}{3b2066664e720cb5c6922d72754804b6}
+      \strng{authorbibnamehash}{3b2066664e720cb5c6922d72754804b6}
+      \strng{authornamehash}{3b2066664e720cb5c6922d72754804b6}
+      \strng{authorfullhash}{3b2066664e720cb5c6922d72754804b6}
+      \strng{authorfullhashraw}{3b2066664e720cb5c6922d72754804b6}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{International Conference on Learning Representations (ICLR)}
+      \field{title}{PATE-GAN: Generating Synthetic Data with Differential Privacy Guarantees}
+      \field{year}{2019}
+    \endentry
+    \entry{chen2021synthetic}{article}{}{}
+      \name{author}{5}{}{%
+        {{hash=25f483261b7186f112cdbe765753120c}{%
+           family={Chen},
+           familyi={C\bibinitperiod},
+           given={Richard\bibnamedelima J.},
+           giveni={R\bibinitperiod\bibinitdelim J\bibinitperiod}}}%
+        {{hash=14cdba388ba878f6fd441e54ecb791c1}{%
+           family={Lu},
+           familyi={L\bibinitperiod},
+           given={Ming\bibnamedelima Y.},
+           giveni={M\bibinitperiod\bibinitdelim Y\bibinitperiod}}}%
+        {{hash=f67ad3e7e102714e5f4e0fe161a4af7d}{%
+           family={Chen},
+           familyi={C\bibinitperiod},
+           given={Tiffany\bibnamedelima Y.},
+           giveni={T\bibinitperiod\bibinitdelim Y\bibinitperiod}}}%
+        {{hash=5de45f76a00d467810a683824ddd1332}{%
+           family={Williamson},
+           familyi={W\bibinitperiod},
+           given={Drew\bibnamedelimb F.\bibnamedelimi K.},
+           giveni={D\bibinitperiod\bibinitdelim F\bibinitperiod\bibinitdelim K\bibinitperiod}}}%
+        {{hash=353f28085663f909964a21484cd47e5f}{%
+           family={Mahmood},
+           familyi={M\bibinitperiod},
+           given={Faisal},
+           giveni={F\bibinitperiod}}}%
+      }
+      \strng{namehash}{b99c0f40716c7f94e2eeb7f94da2c713}
+      \strng{fullhash}{90ce1a0c01734c505a0bf176559f4ba6}
+      \strng{fullhashraw}{90ce1a0c01734c505a0bf176559f4ba6}
+      \strng{bibnamehash}{b99c0f40716c7f94e2eeb7f94da2c713}
+      \strng{authorbibnamehash}{b99c0f40716c7f94e2eeb7f94da2c713}
+      \strng{authornamehash}{b99c0f40716c7f94e2eeb7f94da2c713}
+      \strng{authorfullhash}{90ce1a0c01734c505a0bf176559f4ba6}
+      \strng{authorfullhashraw}{90ce1a0c01734c505a0bf176559f4ba6}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{Nature Biomedical Engineering}
+      \field{number}{6}
+      \field{title}{Synthetic Data in Machine Learning for Medicine and Healthcare}
+      \field{volume}{5}
+      \field{year}{2021}
+      \field{pages}{493\bibrangedash 497}
+      \range{pages}{5}
+      \verb{doi}
+      \verb 10.1038/s41551-021-00751-8
+      \endverb
+    \endentry
+    \entry{heusel2017gans}{inproceedings}{}{}
+      \name{author}{5}{}{%
+        {{hash=73191877890a6350d04aa0151d96fa10}{%
+           family={Heusel},
+           familyi={H\bibinitperiod},
+           given={Martin},
+           giveni={M\bibinitperiod}}}%
+        {{hash=f7ddff2d58ece37233af8650f706e499}{%
+           family={Ramsauer},
+           familyi={R\bibinitperiod},
+           given={Hubert},
+           giveni={H\bibinitperiod}}}%
+        {{hash=1a47640139e63b9b5969c969dfe95def}{%
+           family={Unterthiner},
+           familyi={U\bibinitperiod},
+           given={Thomas},
+           giveni={T\bibinitperiod}}}%
+        {{hash=46903af2a234346e2857b1bfc2f54949}{%
+           family={Nessler},
+           familyi={N\bibinitperiod},
+           given={Bernhard},
+           giveni={B\bibinitperiod}}}%
+        {{hash=41b31e29fb2bdbf9f5c9c1b0d5b3e815}{%
+           family={Hochreiter},
+           familyi={H\bibinitperiod},
+           given={Sepp},
+           giveni={S\bibinitperiod}}}%
+      }
+      \strng{namehash}{ab86da679ca4e1bc135f61f6671c8585}
+      \strng{fullhash}{d8b1bbf858e98229cb351aa71ede2179}
+      \strng{fullhashraw}{d8b1bbf858e98229cb351aa71ede2179}
+      \strng{bibnamehash}{ab86da679ca4e1bc135f61f6671c8585}
+      \strng{authorbibnamehash}{ab86da679ca4e1bc135f61f6671c8585}
+      \strng{authornamehash}{ab86da679ca4e1bc135f61f6671c8585}
+      \strng{authorfullhash}{d8b1bbf858e98229cb351aa71ede2179}
+      \strng{authorfullhashraw}{d8b1bbf858e98229cb351aa71ede2179}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{Advances in Neural Information Processing Systems (NeurIPS)}
+      \field{title}{GANs Trained by a Two Time-Scale Update Rule Converge to a Local Nash Equilibrium}
+      \field{volume}{30}
+      \field{year}{2017}
+      \field{pages}{6626\bibrangedash 6637}
+      \range{pages}{12}
+    \endentry
+    \entry{wang2004image}{article}{}{}
+      \name{author}{4}{}{%
+        {{hash=f244e8ae5eff7776cf2b4b5b84ad8c4a}{%
+           family={Wang},
+           familyi={W\bibinitperiod},
+           given={Zhou},
+           giveni={Z\bibinitperiod}}}%
+        {{hash=d9c2ab9a8cbcab08292923a454c88ce7}{%
+           family={Bovik},
+           familyi={B\bibinitperiod},
+           given={Alan\bibnamedelima C.},
+           giveni={A\bibinitperiod\bibinitdelim C\bibinitperiod}}}%
+        {{hash=b21953b57a16342d57782f7a32ca10ea}{%
+           family={Sheikh},
+           familyi={S\bibinitperiod},
+           given={Hamid\bibnamedelima R.},
+           giveni={H\bibinitperiod\bibinitdelim R\bibinitperiod}}}%
+        {{hash=027ac5801d4cec598c393e1f9875c60b}{%
+           family={Simoncelli},
+           familyi={S\bibinitperiod},
+           given={Eero\bibnamedelima P.},
+           giveni={E\bibinitperiod\bibinitdelim P\bibinitperiod}}}%
+      }
+      \strng{namehash}{ec7f3703fbd419b313e0a329e6241059}
+      \strng{fullhash}{678422238c76e65638062cadc184ea94}
+      \strng{fullhashraw}{678422238c76e65638062cadc184ea94}
+      \strng{bibnamehash}{ec7f3703fbd419b313e0a329e6241059}
+      \strng{authorbibnamehash}{ec7f3703fbd419b313e0a329e6241059}
+      \strng{authornamehash}{ec7f3703fbd419b313e0a329e6241059}
+      \strng{authorfullhash}{678422238c76e65638062cadc184ea94}
+      \strng{authorfullhashraw}{678422238c76e65638062cadc184ea94}
+      \field{extraname}{1}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{IEEE Transactions on Image Processing}
+      \field{number}{4}
+      \field{title}{Image Quality Assessment: From Error Visibility to Structural Similarity}
+      \field{volume}{13}
+      \field{year}{2004}
+      \field{pages}{600\bibrangedash 612}
+      \range{pages}{13}
+      \verb{doi}
+      \verb 10.1109/TIP.2003.819861
+      \endverb
+    \endentry
+    \entry{massey1951kolmogorov}{article}{}{}
+      \name{author}{1}{}{%
+        {{hash=227e2167ae073d2ef1e2a6441d0dccec}{%
+           family={Massey},
+           familyi={M\bibinitperiod},
+           given={Frank\bibnamedelima J.},
+           giveni={F\bibinitperiod\bibinitdelim J\bibinitperiod}}}%
+      }
+      \strng{namehash}{227e2167ae073d2ef1e2a6441d0dccec}
+      \strng{fullhash}{227e2167ae073d2ef1e2a6441d0dccec}
+      \strng{fullhashraw}{227e2167ae073d2ef1e2a6441d0dccec}
+      \strng{bibnamehash}{227e2167ae073d2ef1e2a6441d0dccec}
+      \strng{authorbibnamehash}{227e2167ae073d2ef1e2a6441d0dccec}
+      \strng{authornamehash}{227e2167ae073d2ef1e2a6441d0dccec}
+      \strng{authorfullhash}{227e2167ae073d2ef1e2a6441d0dccec}
+      \strng{authorfullhashraw}{227e2167ae073d2ef1e2a6441d0dccec}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{Journal of the American Statistical Association}
+      \field{number}{253}
+      \field{title}{The Kolmogorov-Smirnov Test for Goodness of Fit}
+      \field{volume}{46}
+      \field{year}{1951}
+      \field{pages}{68\bibrangedash 78}
+      \range{pages}{11}
+      \verb{doi}
+      \verb 10.1080/01621459.1951.10500769
+      \endverb
+    \endentry
+    \entry{esteban2017realvalued}{article}{}{}
+      \name{author}{3}{}{%
+        {{hash=517370b327f079c29c38bdc28b81b441}{%
+           family={Esteban},
+           familyi={E\bibinitperiod},
+           given={Cristóbal},
+           giveni={C\bibinitperiod}}}%
+        {{hash=adab195ca432a1aea9dc8ef9e5339fc5}{%
+           family={Hyland},
+           familyi={H\bibinitperiod},
+           given={Stephanie\bibnamedelima L.},
+           giveni={S\bibinitperiod\bibinitdelim L\bibinitperiod}}}%
+        {{hash=ca596a0a9d87ca9f7999db4d71c7e577}{%
+           family={Rätsch},
+           familyi={R\bibinitperiod},
+           given={Gunnar},
+           giveni={G\bibinitperiod}}}%
+      }
+      \strng{namehash}{c364be3164dbae773df3b5d9de39e025}
+      \strng{fullhash}{c364be3164dbae773df3b5d9de39e025}
+      \strng{fullhashraw}{c364be3164dbae773df3b5d9de39e025}
+      \strng{bibnamehash}{c364be3164dbae773df3b5d9de39e025}
+      \strng{authorbibnamehash}{c364be3164dbae773df3b5d9de39e025}
+      \strng{authornamehash}{c364be3164dbae773df3b5d9de39e025}
+      \strng{authorfullhash}{c364be3164dbae773df3b5d9de39e025}
+      \strng{authorfullhashraw}{c364be3164dbae773df3b5d9de39e025}
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{arXiv preprint arXiv:1706.02633}
+      \field{title}{Real-valued (Medical) Time Series Generation with Recurrent Conditional GANs}
+      \field{year}{2017}
+    \endentry
+    \entry{paszke2019pytorch}{inproceedings}{}{}
+      \true{moreauthor}
+      \true{morelabelname}
+      \name{author}{10}{}{%
+        {{hash=56bf0b340039cf8594436a624ff548a9}{%
+           family={Paszke},
+           familyi={P\bibinitperiod},
+           given={Adam},
+           giveni={A\bibinitperiod}}}%
+        {{hash=4ba5062e5919c814aceec188d54c01f2}{%
+           family={Gross},
+           familyi={G\bibinitperiod},
+           given={Sam},
+           giveni={S\bibinitperiod}}}%
+        {{hash=e5dfae4582081d649e3a0d5342050016}{%
+           family={Massa},
+           familyi={M\bibinitperiod},
+           given={Francisco},
+           giveni={F\bibinitperiod}}}%
+        {{hash=b5815e1692fa2d0c1f44eecf509bd7c4}{%
+           family={Lerer},
+           familyi={L\bibinitperiod},
+           given={Adam},
+           giveni={A\bibinitperiod}}}%
+        {{hash=b75383e6b48c8360c7a60031424c85cf}{%
+           family={Bradbury},
+           familyi={B\bibinitperiod},
+           given={James},
+           giveni={J\bibinitperiod}}}%
+        {{hash=f897ed422c34d95af2e22778dfc2607e}{%
+           family={Chanan},
+           familyi={C\bibinitperiod},
+           given={Gregory},
+           giveni={G\bibinitperiod}}}%
+        {{hash=046269e070246feb6f394141db80ed87}{%
+           family={Killeen},
+           familyi={K\bibinitperiod},
+           given={Trevor},
+           giveni={T\bibinitperiod}}}%
+        {{hash=c40352c194e60a3ef458ee7e8685afb5}{%
+           family={Lin},
+           familyi={L\bibinitperiod},
+           given={Zeming},
+           giveni={Z\bibinitperiod}}}%
+        {{hash=a982e3b20d142097d521993d475a2a76}{%
+           family={Gimelshteyn},
+           familyi={G\bibinitperiod},
+           given={Natalia},
+           giveni={N\bibinitperiod}}}%
+        {{hash=f65a80959d520337ae99a0798515036c}{%
+           family={Antiga},
+           familyi={A\bibinitperiod},
+           given={Luca},
+           giveni={L\bibinitperiod}}}%
+      }
+      \strng{namehash}{724e74fc18651eb78eb82fbcd1d9dfb1}
+      \strng{fullhash}{5685f2583d582c286bcec3dacee082aa}
+      \strng{fullhashraw}{5685f2583d582c286bcec3dacee082aa}
+      \strng{bibnamehash}{724e74fc18651eb78eb82fbcd1d9dfb1}
+      \strng{authorbibnamehash}{724e74fc18651eb78eb82fbcd1d9dfb1}
+      \strng{authornamehash}{724e74fc18651eb78eb82fbcd1d9dfb1}
+      \strng{authorfullhash}{5685f2583d582c286bcec3dacee082aa}
+      \strng{authorfullhashraw}{5685f2583d582c286bcec3dacee082aa}
+      \field{sortinit}{6}
+      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{Advances in Neural Information Processing Systems (NeurIPS)}
+      \field{title}{PyTorch: An Imperative Style, High-Performance Deep Learning Library}
+      \field{volume}{32}
+      \field{year}{2019}
+      \field{pages}{8024\bibrangedash 8035}
+      \range{pages}{12}
+    \endentry
+    \entry{merkel2014docker}{article}{}{}
+      \name{author}{1}{}{%
+        {{hash=10d7200e2bfcc5a34efbee3b80c90f13}{%
+           family={Merkel},
+           familyi={M\bibinitperiod},
+           given={Dirk},
+           giveni={D\bibinitperiod}}}%
+      }
+      \strng{namehash}{10d7200e2bfcc5a34efbee3b80c90f13}
+      \strng{fullhash}{10d7200e2bfcc5a34efbee3b80c90f13}
+      \strng{fullhashraw}{10d7200e2bfcc5a34efbee3b80c90f13}
+      \strng{bibnamehash}{10d7200e2bfcc5a34efbee3b80c90f13}
+      \strng{authorbibnamehash}{10d7200e2bfcc5a34efbee3b80c90f13}
+      \strng{authornamehash}{10d7200e2bfcc5a34efbee3b80c90f13}
+      \strng{authorfullhash}{10d7200e2bfcc5a34efbee3b80c90f13}
+      \strng{authorfullhashraw}{10d7200e2bfcc5a34efbee3b80c90f13}
+      \field{sortinit}{6}
+      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{Linux Journal}
+      \field{number}{239}
+      \field{title}{Docker: Lightweight Linux Containers for Consistent Development and Deployment}
+      \field{volume}{2014}
+      \field{year}{2014}
+      \field{pages}{2}
+      \range{pages}{1}
+    \endentry
+    \entry{arjovsky2017wasserstein}{inproceedings}{}{}
+      \name{author}{3}{}{%
+        {{hash=ab4a5e058dea2d852ff02aa4e10045c3}{%
+           family={Arjovsky},
+           familyi={A\bibinitperiod},
+           given={Martin},
+           giveni={M\bibinitperiod}}}%
+        {{hash=8ef51a0906e47d2b4472c4e714ed598f}{%
+           family={Chintala},
+           familyi={C\bibinitperiod},
+           given={Soumith},
+           giveni={S\bibinitperiod}}}%
+        {{hash=ac762f2592005edf6bad58f566967c6c}{%
+           family={Bottou},
+           familyi={B\bibinitperiod},
+           given={Léon},
+           giveni={L\bibinitperiod}}}%
+      }
+      \strng{namehash}{f587dda04e83e5dc90f2168faf0f4796}
+      \strng{fullhash}{f587dda04e83e5dc90f2168faf0f4796}
+      \strng{fullhashraw}{f587dda04e83e5dc90f2168faf0f4796}
+      \strng{bibnamehash}{f587dda04e83e5dc90f2168faf0f4796}
+      \strng{authorbibnamehash}{f587dda04e83e5dc90f2168faf0f4796}
+      \strng{authornamehash}{f587dda04e83e5dc90f2168faf0f4796}
+      \strng{authorfullhash}{f587dda04e83e5dc90f2168faf0f4796}
+      \strng{authorfullhashraw}{f587dda04e83e5dc90f2168faf0f4796}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{Proceedings of the 34th International Conference on Machine Learning (ICML)}
+      \field{title}{Wasserstein Generative Adversarial Networks}
+      \field{volume}{70}
+      \field{year}{2017}
+      \true{nocite}
+      \field{pages}{214\bibrangedash 223}
+      \range{pages}{10}
+    \endentry
+    \entry{kingma2014autoencoding}{inproceedings}{}{}
+      \name{author}{2}{}{%
+        {{hash=b6fbd171848aad4edf3925543f1f1522}{%
+           family={Kingma},
+           familyi={K\bibinitperiod},
+           given={Diederik\bibnamedelima P.},
+           giveni={D\bibinitperiod\bibinitdelim P\bibinitperiod}}}%
+        {{hash=53d2880ad8047b61cdae2c6b2803e763}{%
+           family={Welling},
+           familyi={W\bibinitperiod},
+           given={Max},
+           giveni={M\bibinitperiod}}}%
+      }
+      \strng{namehash}{aabdd5db7a1ed298b1dfb6824d032c66}
+      \strng{fullhash}{aabdd5db7a1ed298b1dfb6824d032c66}
+      \strng{fullhashraw}{aabdd5db7a1ed298b1dfb6824d032c66}
+      \strng{bibnamehash}{aabdd5db7a1ed298b1dfb6824d032c66}
+      \strng{authorbibnamehash}{aabdd5db7a1ed298b1dfb6824d032c66}
+      \strng{authornamehash}{aabdd5db7a1ed298b1dfb6824d032c66}
+      \strng{authorfullhash}{aabdd5db7a1ed298b1dfb6824d032c66}
+      \strng{authorfullhashraw}{aabdd5db7a1ed298b1dfb6824d032c66}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{International Conference on Learning Representations (ICLR)}
+      \field{title}{Auto-Encoding Variational Bayes}
+      \field{year}{2014}
+      \true{nocite}
+    \endentry
+    \entry{abay2018privacy}{inproceedings}{}{}
+      \name{author}{5}{}{%
+        {{hash=28fbc8d5d27bf07f63d51745d3d9601b}{%
+           family={Abay},
+           familyi={A\bibinitperiod},
+           given={Nazmiye\bibnamedelima Ceren},
+           giveni={N\bibinitperiod\bibinitdelim C\bibinitperiod}}}%
+        {{hash=4e0475edaa62e84bf94694cb79012f66}{%
+           family={Zhou},
+           familyi={Z\bibinitperiod},
+           given={Yan},
+           giveni={Y\bibinitperiod}}}%
+        {{hash=cdf1603638c88bc96df82936d6efaba7}{%
+           family={Kantarcioglu},
+           familyi={K\bibinitperiod},
+           given={Murat},
+           giveni={M\bibinitperiod}}}%
+        {{hash=c4a5e883334b14cd2314c2d614aaa892}{%
+           family={Thuraisingham},
+           familyi={T\bibinitperiod},
+           given={Bhavani},
+           giveni={B\bibinitperiod}}}%
+        {{hash=9da98de91307fdbcb889243f9eb751d8}{%
+           family={Malin},
+           familyi={M\bibinitperiod},
+           given={Bradley},
+           giveni={B\bibinitperiod}}}%
+      }
+      \list{publisher}{1}{%
+        {Springer}%
+      }
+      \strng{namehash}{66bd51105913684ea765bc2882ff87a3}
+      \strng{fullhash}{2f65f85fd4d34ed72febdfd6cc3f179f}
+      \strng{fullhashraw}{2f65f85fd4d34ed72febdfd6cc3f179f}
+      \strng{bibnamehash}{66bd51105913684ea765bc2882ff87a3}
+      \strng{authorbibnamehash}{66bd51105913684ea765bc2882ff87a3}
+      \strng{authornamehash}{66bd51105913684ea765bc2882ff87a3}
+      \strng{authorfullhash}{2f65f85fd4d34ed72febdfd6cc3f179f}
+      \strng{authorfullhashraw}{2f65f85fd4d34ed72febdfd6cc3f179f}
+      \field{sortinit}{8}
+      \field{sortinithash}{a231b008ebf0ecbe0b4d96dcc159445f}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{Machine Learning and Knowledge Discovery in Databases (ECML PKDD)}
+      \field{series}{Lecture Notes in Computer Science}
+      \field{title}{Privacy Preserving Synthetic Data Release Using Deep Learning}
+      \field{volume}{11052}
+      \field{year}{2018}
+      \true{nocite}
+      \field{pages}{510\bibrangedash 526}
+      \range{pages}{17}
+    \endentry
+    \entry{wang2017chestxray8}{inproceedings}{}{}
+      \name{author}{6}{}{%
+        {{hash=c524ce366a5f141c1da3c2505692aaf4}{%
+           family={Wang},
+           familyi={W\bibinitperiod},
+           given={Xiaosong},
+           giveni={X\bibinitperiod}}}%
+        {{hash=58f0be4b00c7f88fce41e14a40c7e7db}{%
+           family={Peng},
+           familyi={P\bibinitperiod},
+           given={Yifan},
+           giveni={Y\bibinitperiod}}}%
+        {{hash=c88c438fdf38473dd68166ad17a42018}{%
+           family={Lu},
+           familyi={L\bibinitperiod},
+           given={Le},
+           giveni={L\bibinitperiod}}}%
+        {{hash=3175f2725bdceeab4ed47c122439add7}{%
+           family={Lu},
+           familyi={L\bibinitperiod},
+           given={Zhiyong},
+           giveni={Z\bibinitperiod}}}%
+        {{hash=30eb4e46395ffb8a34c99da83d675d2c}{%
+           family={Bagheri},
+           familyi={B\bibinitperiod},
+           given={Mohammadhadi},
+           giveni={M\bibinitperiod}}}%
+        {{hash=3cb874838345a043921eea69ab2809ee}{%
+           family={Summers},
+           familyi={S\bibinitperiod},
+           given={Ronald\bibnamedelima M.},
+           giveni={R\bibinitperiod\bibinitdelim M\bibinitperiod}}}%
+      }
+      \strng{namehash}{8406d1a6c1aa2b2a1335b92e90f9deba}
+      \strng{fullhash}{e3feaa4f171f1d76468afe0292b78ba1}
+      \strng{fullhashraw}{e3feaa4f171f1d76468afe0292b78ba1}
+      \strng{bibnamehash}{8406d1a6c1aa2b2a1335b92e90f9deba}
+      \strng{authorbibnamehash}{8406d1a6c1aa2b2a1335b92e90f9deba}
+      \strng{authornamehash}{8406d1a6c1aa2b2a1335b92e90f9deba}
+      \strng{authorfullhash}{e3feaa4f171f1d76468afe0292b78ba1}
+      \strng{authorfullhashraw}{e3feaa4f171f1d76468afe0292b78ba1}
+      \field{extraname}{2}
+      \field{sortinit}{9}
+      \field{sortinithash}{0a5ebc79d83c96b6579069544c73c7d4}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)}
+      \field{title}{ChestX-ray8: Hospital-Scale Chest X-ray Database and Benchmarks on Weakly-Supervised Classification and Localization of Common Thorax Diseases}
+      \field{year}{2017}
+      \true{nocite}
+      \field{pages}{2097\bibrangedash 2106}
+      \range{pages}{10}
+    \endentry
+    \entry{kingma2015adam}{inproceedings}{}{}
+      \name{author}{2}{}{%
+        {{hash=b6fbd171848aad4edf3925543f1f1522}{%
+           family={Kingma},
+           familyi={K\bibinitperiod},
+           given={Diederik\bibnamedelima P.},
+           giveni={D\bibinitperiod\bibinitdelim P\bibinitperiod}}}%
+        {{hash=8aa66e8231cc2fdbe67aa4f18ca970c6}{%
+           family={Ba},
+           familyi={B\bibinitperiod},
+           given={Jimmy},
+           giveni={J\bibinitperiod}}}%
+      }
+      \strng{namehash}{a09df9f123146b8e2c7f1134c9496932}
+      \strng{fullhash}{a09df9f123146b8e2c7f1134c9496932}
+      \strng{fullhashraw}{a09df9f123146b8e2c7f1134c9496932}
+      \strng{bibnamehash}{a09df9f123146b8e2c7f1134c9496932}
+      \strng{authorbibnamehash}{a09df9f123146b8e2c7f1134c9496932}
+      \strng{authornamehash}{a09df9f123146b8e2c7f1134c9496932}
+      \strng{authorfullhash}{a09df9f123146b8e2c7f1134c9496932}
+      \strng{authorfullhashraw}{a09df9f123146b8e2c7f1134c9496932}
+      \field{sortinit}{9}
+      \field{sortinithash}{0a5ebc79d83c96b6579069544c73c7d4}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{International Conference on Learning Representations (ICLR)}
+      \field{title}{Adam: A Method for Stochastic Optimization}
+      \field{year}{2015}
+      \true{nocite}
+    \endentry
+    \entry{ioffe2015batch}{inproceedings}{}{}
+      \name{author}{2}{}{%
+        {{hash=5543e82359e26b035efc009cb3efff9d}{%
+           family={Ioffe},
+           familyi={I\bibinitperiod},
+           given={Sergey},
+           giveni={S\bibinitperiod}}}%
+        {{hash=ed568d9c3bb059e6bf22899fbf170f86}{%
+           family={Szegedy},
+           familyi={S\bibinitperiod},
+           given={Christian},
+           giveni={C\bibinitperiod}}}%
+      }
+      \strng{namehash}{7e8dee717d54c2984b1c6bd3f3c0561f}
+      \strng{fullhash}{7e8dee717d54c2984b1c6bd3f3c0561f}
+      \strng{fullhashraw}{7e8dee717d54c2984b1c6bd3f3c0561f}
+      \strng{bibnamehash}{7e8dee717d54c2984b1c6bd3f3c0561f}
+      \strng{authorbibnamehash}{7e8dee717d54c2984b1c6bd3f3c0561f}
+      \strng{authornamehash}{7e8dee717d54c2984b1c6bd3f3c0561f}
+      \strng{authorfullhash}{7e8dee717d54c2984b1c6bd3f3c0561f}
+      \strng{authorfullhashraw}{7e8dee717d54c2984b1c6bd3f3c0561f}
+      \field{sortinit}{9}
+      \field{sortinithash}{0a5ebc79d83c96b6579069544c73c7d4}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{Proceedings of the 32nd International Conference on Machine Learning (ICML)}
+      \field{title}{Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift}
+      \field{volume}{37}
+      \field{year}{2015}
+      \true{nocite}
+      \field{pages}{448\bibrangedash 456}
+      \range{pages}{9}
+    \endentry
+  \enddatalist
+\endrefsection
+\endinput
+

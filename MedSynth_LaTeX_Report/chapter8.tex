@@ -1,0 +1,190 @@
+\chapter{Results and Discussion}
+
+\section{Experimental Setup and Benchmark Datasets}
+The empirical evaluation of MedSynth was conducted across both structured tabular electronic health records and thoracic radiograph imaging collections. Table~\ref{tab:exp_setup} details the experimental environment and baseline parameters.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Experimental environment configurations and benchmark parameters}
+\label{tab:exp_setup}
+\begin{tabularx}{\textwidth}{lX}
+\hline
+\textbf{Experimental Parameter} & \textbf{Configured Operational Value} \\
+\hline
+Tabular Benchmark Dataset & Pima Indians Diabetes (768 patient records, 8 clinical features, 1 binary outcome) \\
+Imaging Benchmark Dataset & Simulated Phantom Thoracic Radiographs (1,500 scans: 500 Normal, 500 Pneumonia, 500 Effusion) \\
+Data Partitioning Ratio & 60\% Training (460 Pima / 900 X-ray), 20\% Validation, 20\% Held-out Test (154 Pima / 300 X-ray) \\
+Differential Privacy Target & $\varepsilon_{\text{target}} \le 1.50, \quad \delta = 1.0 \times 10^{-5}, \quad \text{Effective Clip } C = 0.25$ \\
+Hardware Testbed & 16-thread multi-core CPU workstation, 32 GB RAM, isolated Docker environment \\
+Downstream Utility Classifier & Random Forest (100 estimators), Gradient Boosting, Support Vector Classifier, MLP \\
+\hline
+\end{tabularx}
+\end{table}
+
+The Pima Indians Diabetes repository comprises 768 patient records documenting diagnostic risk factors: Pregnancies, Glucose, BloodPressure, SkinThickness, Insulin, BMI, DiabetesPedigreeFunction, and Age, alongside a binary diabetes Outcome indicator (34.9\% positive prevalence). Initial inspection in the Dataset Laboratory revealed 652 biological anomaly cells (9.43\% of total dataset values) wherein missing clinical readings were recorded as numerical zeros across Insulin (374), SkinThickness (227), BloodPressure (35), BMI (11), and Glucose (5) (Figure~\ref{fig:pima_summary}). Following automated median imputation, clinical correlations were preserved, including Glucose vs. Outcome ($r = 0.47$), Age vs. Pregnancies ($r = 0.54$), and SkinThickness vs. Insulin ($r = 0.44$) (Figure~\ref{fig:corr_matrix}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/fig5_1_pima_summary.jpg}
+    \caption{Dataset Laboratory numeric summary statistics for the Pima Indians Diabetes dataset, highlighting biological anomaly zeros.}
+    \label{fig:pima_summary}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.80\textwidth]{figures/fig5_2_correlation_matrix.jpg}
+    \caption{Pearson correlation matrix of the preprocessed Pima Indians Diabetes dataset.}
+    \label{fig:corr_matrix}
+\end{figure}
+
+\section{Training Convergence and Generative Output}
+MedGAN was trained for 80 epochs on the 460-row preprocessed training split under strict DP-SGD constraints. As shown in Figure~\ref{fig:convergence}, adversarial training converged smoothly. The generator loss stabilized at 0.4702, discriminator loss settled at 0.6917 (near the theoretical equilibrium value of $\ln(2) \approx 0.693$), and autoencoder reconstruction loss dropped to 0.0790 (with optimal validation reconstruction loss of 0.0804 reached at epoch 73). The cumulative privacy expenditure finalized at $\varepsilon = 1.4995$, strictly satisfying the $\le 1.50$ budget ceiling.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/fig5_3_training_convergence.jpg}
+    \caption{MedGAN training convergence curves and cumulative RDP privacy budget accumulation on the Pima dataset.}
+    \label{fig:convergence}
+\end{figure}
+
+The trained generator produced 768 post-processed synthetic patient records, illustrated in Figure~\ref{fig:synth_records}. Outputs adhered strictly to valid clinical ranges with appropriate integer rounding.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/fig5_4_synthetic_records_preview.jpg}
+    \caption{Interactive preview of synthesized Pima patient cohort records.}
+    \label{fig:synth_records}
+\end{figure}
+
+For thoracic imaging, the conditional ICNR PixelShuffle DCGAN was trained across 18 epochs on the 1,500-radiograph benchmark. Figure~\ref{fig:xray_gallery} illustrates real versus synthesized $64 \times 64$ radiographs. Synthesized images clearly reproduce anatomical landmarks, including rib contours, clavicular arches, tracheal translucency, and cardiac shadows, while demonstrating distinct pathological features such as focal consolidations in Pneumonia and costophrenic meniscus blunting in Pleural Effusion.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/fig5_5_real_vs_synthetic_xrays.jpg}
+    \caption{Comparison of authentic thoracic radiographs (top) and MedSynth synthetic radiographs (bottom) across Normal, Pneumonia, and Effusion classes.}
+    \label{fig:xray_gallery}
+\end{figure}
+
+\section{Statistical Fidelity Benchmarking}
+Table~\ref{tab:fidelity_summary} presents the quantitative fidelity metrics achieved across tabular and imaging modalities.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Statistical and perceptual fidelity benchmarks for synthesized data}
+\label{tab:fidelity_summary}
+\begin{tabularx}{\textwidth}{lXXX}
+\hline
+\textbf{Generative Architecture} & \textbf{FID Metric $\downarrow$} & \textbf{Nearest-Neighbor SSIM $\uparrow$} & \textbf{Mean KS Statistic $\downarrow$} \\
+\hline
+Thoracic Radiograph DCGAN (300 scans) & \textbf{0.0868} & \textbf{0.8266 $\pm$ 0.0128} & --- \\
+Tabular MedGAN (Pima, $\varepsilon=1.4995$) & --- & --- & \textbf{0.1253} (Corr MAE: 0.0745) \\
+\hline
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:column_fidelity} compares real and synthetic column summaries for the Pima tabular dataset, illustrating marginal moment alignment under differential privacy.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Marginal feature comparisons between authentic and synthetic Pima cohorts}
+\label{tab:column_fidelity}
+\begin{tabularx}{\textwidth}{lXXl}
+\hline
+\textbf{Clinical Feature} & \textbf{Real Mean (Imputed)} & \textbf{Synthetic Mean} & \textbf{Statistical KS Verdict} \\
+\hline
+Fasting Plasma Glucose (mg/dL) & 121.66 & 115.94 & Slight drift ($p = 0.0001$) \\
+Body Mass Index (BMI, $\text{kg/m}^2$) & 32.46 & 31.45 & Slight drift ($p < 0.001$) \\
+Diabetic Outcome (Prevalence) & 34.90\% & 34.90\% & Perfectly Aligned ($p_{\text{BH}} = 1.000$) \\
+Pregnancies (Mean Count) & 3.85 & 4.31 & Aligned ($p_{\text{BH}} = 0.0665$) \\
+\hline
+\end{tabularx}
+\end{table}
+
+Under stringent DP noise ($\varepsilon = 1.4995$), both Pregnancies and diabetic Outcome passed two-sample Kolmogorov--Smirnov tests after Benjamini--Hochberg FDR adjustment (Figure~\ref{fig:ks_tests}). The mean correlation matrix mean absolute error (MAE) remained low at 0.0745, categorical Jensen--Shannon Divergence was 0.0, and Classifier Two-Sample Test (C2ST) accuracy registered at 59.9\% (near the ideal chance boundary of 50.0\%).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/fig5_6_ks_test_drift.jpg}
+    \caption{Column-wise Kolmogorov--Smirnov distributional drift analysis comparing authentic and synthetic tabular features.}
+    \label{fig:ks_tests}
+\end{figure}
+
+For thoracic radiographs, the Nearest-Neighbor SSIM reached $0.8266 \pm 0.0128$ (exceeding the 0.82 platform benchmark), the FID proxy scored 0.0868, and the composite validation index reached 87.4 out of 100 (Figure~\ref{fig:xray_eval}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/fig5_7_xray_ssim_fid.jpg}
+    \caption{Radiograph evaluation dashboard reporting SSIM, FID proxy, and composite validation score.}
+    \label{fig:xray_eval}
+\end{figure}
+
+\section{Clinical Utility Evaluation (TRTR vs. TSTR)}
+Clinical utility was evaluated by training a Random Forest diagnostic classifier (100 estimators) across three data regimes and evaluating predictions against the untouched held-out real test split of 154 Pima patients. Table~\ref{tab:utility_results} and Figure~\ref{fig:utility_benchmark} document the empirical results.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Downstream diagnostic classification performance on untouched real test split}
+\label{tab:utility_results}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}Xcccc}
+\hline
+\textbf{Training Data Regime} & \textbf{Accuracy} & \textbf{F1-Score} & \textbf{ROC-AUC} & \textbf{Utility Retention Ratio} \\
+\hline
+Train on Real, Test on Real (TRTR) & 0.7468 & 0.7511 & 0.8239 & 1.000 (100.0\%) \\
+Train on Synthetic, Test on Real (TSTR) & 0.7338 & 0.7395 & 0.8281 & \textbf{0.983 (98.3\%)} \\
+Real + Synthetic Augmented & \textbf{0.7662} & \textbf{0.7714} & \textbf{0.8348} & \textbf{1.026 (102.6\%)} \\
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/fig5_8_clinical_utility_trtr_tstr.jpg}
+    \caption{Clinical utility benchmark comparing TRTR baseline, TSTR synthetic training, and hybrid augmented diagnostic performance.}
+    \label{fig:utility_benchmark}
+\end{figure}
+
+Crucially, the model trained exclusively on synthetic records (TSTR) retained \textbf{98.3\%} of the baseline classification accuracy achieved by training directly on authentic records, while actually improving the ROC-AUC from 0.8239 to 0.8281. Furthermore, augmenting the authentic training split with MedSynth synthetic samples elevated diagnostic accuracy to \textbf{76.62\%} (+2.60\% improvement over real data alone), demonstrating that synthetic augmentation effectively regularizes downstream clinical models against overfitting.
+
+\section{Privacy Preservation and Empirical Vulnerability Audits}
+To guarantee that the synthetic cohort does not expose training patients, MedSynth executed comprehensive empirical distance metrics and membership inference attack (MIA) models. Table~\ref{tab:privacy_audit} and Figure~\ref{fig:privacy_audit} summarize the privacy verification results.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Empirical privacy audit results and membership inference attack resistance}
+\label{tab:privacy_audit}
+\begin{tabularx}{\textwidth}{lX}
+\hline
+\textbf{Evaluated Privacy Dimension} & \textbf{Measured Empirical Result} \\
+\hline
+Mean Distance to Closest Record (Mean DCR) & 0.2053 (Minimum DCR observed: 0.0519) \\
+Nearest-Neighbor Distance Ratio (Mean NNDR) & 0.8729 (indicating strong distributional dispersion) \\
+Exact Training Duplicates Discovered & \textbf{0 exact copies} (zero memorization) \\
+Theoretical Privacy Guarantee & $\varepsilon = 1.4995 \le 1.50$ at $\delta = 1.0 \times 10^{-5}$ \\
+Distance-Based MIA AUC (DCR-MIA) & 0.5296 (near-chance 0.50 adversary distinguishability) \\
+Discriminator-Based MIA AUC (Disc-MIA) & 0.4745 (confirms discriminator does not overfit to training instances) \\
+\textbf{Overall Platform Privacy Verdict} & \textbf{DP-Verified \& Safe for Dissemination} \\
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/fig5_9_privacy_audit_screen.jpg}
+    \caption{Privacy Analysis dashboard displaying empirical distance metrics, exact-match audit, and MIA attack AUC scores.}
+    \label{fig:privacy_audit}
+\end{figure}
+
+The mean Nearest-Neighbor Distance Ratio of 0.8729 confirms that synthetic records reside on the general clinical manifold without collapsing onto authentic seed points. Shadow-model Membership Inference Attack AUCs (0.5296 and 0.4745) closely approximate random guessing (0.500), verifying that an external adversary cannot reliably distinguish between training and non-training patients from synthetic outputs.
+
+\section{Sources of Error and Limitations}
+While MedSynth demonstrates robust empirical performance, several technical limitations were observed during evaluation:
+\begin{itemize}
+    \item \textbf{Privacy--Fidelity Trade-off in Tail Distributions:} Enforcing $\varepsilon \le 1.50$ via DP-SGD gradient clipping dampens the generator's capacity to replicate extreme multivariate outliers. In Table~\ref{tab:column_fidelity}, continuous variables such as Glucose and BMI exhibited subtle mean shifts toward central modes. Relaxing the privacy budget to $\varepsilon = 2.9995$ improved the KS test pass rate to 33.3\% and reduced correlation MAE to 0.0562, highlighting the inherent mathematical tension between absolute privacy bounds and fine-grained distributional tail matching.
+    \item \textbf{Spatial Resolution Constraints:} Thoracic radiograph synthesis was constrained to $64 \times 64$ grayscale resolution to permit rapid training and convergence on multi-core CPU testbeds. While sufficient to capture gross thoracic morphology and gross lobar consolidations, this resolution lacks the sub-millimeter fine trabecular detail required to identify subtle pneumothoraces or solitary pulmonary nodules.
+    \item \textbf{Biological Anomaly Sensitivity:} Although automated median imputation successfully mitigated zero-value anomalies, domain-specific imputation masks must be verified by clinical experts when applying the system to novel disease etiologies.
+\end{itemize}

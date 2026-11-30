@@ -1,0 +1,22 @@
+\chapter{Conclusions and Future Scope}
+
+\section{Conclusions}
+The healthcare data privacy paradox has long impeded the translation of machine learning breakthroughs into routine clinical practice. While state-of-the-art diagnostic algorithms require extensive multi-institutional datasets to achieve robust generalization, statutory protections such as HIPAA and GDPR, combined with the documented vulnerability of heuristic de-identification to demographic linkage and biometric re-identification, enforce strict institutional data silos.
+
+This project developed and validated \textbf{MedSynth}, a privacy-preserving generative framework capable of synthesizing statistically faithful, clinically actionable tabular health records and thoracic radiographs without exposing authentic patient data. The primary technical contributions of this work are summarized as follows:
+\begin{enumerate}[label=\textbf{\arabic*.}]
+    \item \textbf{Dual Modality Generative Architecture:} We integrated an autoencoder-coupled MedGAN for mixed-type electronic health records and an ICNR PixelShuffle conditional DCGAN for thoracic radiographs, successfully resolving gradient backpropagation through discrete medical coding spaces and eliminating checkerboard deconvolution artifacts.
+    \item \textbf{Provable Differential Privacy via DP-SGD:} We implemented Differentially Private Stochastic Gradient Descent with an analytical R\'enyi Differential Privacy moments accountant. The framework achieved an empirical privacy expenditure of $\varepsilon = 1.4995 \le 1.50$ at $\delta = 10^{-5}$, establishing a mathematically rigorous privacy bound.
+    \item \textbf{Empirical Verification of Clinical Utility:} Across the Pima Indians Diabetes benchmark, a diagnostic classifier trained exclusively on synthetic records (TSTR) achieved 73.38\% accuracy and 0.8281 ROC-AUC, retaining \textbf{98.3\%} of the baseline accuracy attained by training on authentic records. Furthermore, augmenting authentic training records with synthetic data elevated diagnostic accuracy to \textbf{76.62\%} (+2.60\% improvement over real data alone), verifying that MedSynth synthetic cohorts actively regularize diagnostic models against overfitting.
+    \item \textbf{Empirical Attack Resistance:} Comprehensive security audits confirmed zero memorized training instances, a mean Nearest-Neighbor Distance Ratio of 0.8729, and Membership Inference Attack AUCs of 0.5296 and 0.4745, confirming that synthetic records do not disclose individual training participants.
+    \item \textbf{Production-Grade Turnkey System:} The complete architecture is containerized under Docker with a decoupled FastAPI REST backend and a reactive React 19 / TypeScript web interface, providing automated data profiling, biological zero imputation, and one-click clinical audit report generation.
+\end{enumerate}
+
+\section{Future Scope}
+Building upon the foundation established by MedSynth, future research will explore several promising extensions:
+\begin{enumerate}[label=\textbf{\arabic*.}]
+    \item \textbf{High-Resolution Latent Diffusion Models:} Future work will incorporate conditional Latent Diffusion Models (such as the RoentGen architecture) to scale radiographic synthesis from $64 \times 64$ to $512 \times 512$ high-resolution DICOM arrays, enabling the representation of micro-calcifications, interstitial markings, and fine pulmonary vascular detail.
+    \item \textbf{Cross-Modality Joint Synthesis:} While the current implementation handles tabular and imaging modalities independently, future iterations will implement joint multimodal generative pipelines capable of synthesizing paired clinical trajectories---such that an artificial patient's synthetic EHR laboratory panel directly conditions the synthesis of their corresponding thoracic radiograph.
+    \item \textbf{Federated Differential Privacy Across Multi-Center Consortia:} Extending MedSynth into a federated learning paradigm will enable multiple hospital systems to collaboratively train generative models without centralizing sensitive patient seed records, utilizing secure aggregation and distributed DP-SGD.
+    \item \textbf{Prospective Blind Reader Studies:} To further evaluate visual and anatomical authenticity, future work will conduct structured Visual Turing Tests involving certified radiologists to evaluate whether clinical specialists can distinguish between authentic radiographs and diffusion-generated synthetic outputs.
+\end{enumerate}

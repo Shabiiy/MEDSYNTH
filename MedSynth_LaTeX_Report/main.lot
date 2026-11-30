@@ -1,0 +1,25 @@
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {2.1}{\ignorespaces Summary of related work and foundational adaptations in MedSynth}}{9}{table.caption.6}%
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {4.1}{\ignorespaces Systematic data preprocessing pipeline across clinical modalities}}{17}{table.caption.9}%
+\contentsline {table}{\numberline {4.2}{\ignorespaces Final hyperparameter configurations for generative model architectures}}{19}{table.caption.10}%
+\contentsline {table}{\numberline {4.3}{\ignorespaces Differential privacy parameters and achieved privacy guarantees}}{21}{table.caption.13}%
+\contentsline {table}{\numberline {4.4}{\ignorespaces Three-dimensional evaluation framework integrated within MedSynth}}{22}{table.caption.14}%
+\contentsline {table}{\numberline {4.5}{\ignorespaces Comprehensive technology stack and infrastructure dependencies}}{25}{table.caption.18}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {5.1}{\ignorespaces System hardware requirements for deployment and model execution}}{29}{table.caption.19}%
+\contentsline {table}{\numberline {5.2}{\ignorespaces Software platform prerequisites and operational environment}}{29}{table.caption.20}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {6.1}{\ignorespaces Data dictionary for the primary \texttt {datasets} database entity}}{33}{table.caption.22}%
+\contentsline {table}{\numberline {6.2}{\ignorespaces Core RESTful API contract specifications for the MedSynth backend}}{34}{table.caption.23}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {7.1}{\ignorespaces Automated verification test suite execution results}}{38}{table.caption.24}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {8.1}{\ignorespaces Experimental environment configurations and benchmark parameters}}{39}{table.caption.25}%
+\contentsline {table}{\numberline {8.2}{\ignorespaces Statistical and perceptual fidelity benchmarks for synthesized data}}{43}{table.caption.31}%
+\contentsline {table}{\numberline {8.3}{\ignorespaces Marginal feature comparisons between authentic and synthetic Pima cohorts}}{44}{table.caption.32}%
+\contentsline {table}{\numberline {8.4}{\ignorespaces Downstream diagnostic classification performance on untouched real test split}}{45}{table.caption.35}%
+\contentsline {table}{\numberline {8.5}{\ignorespaces Empirical privacy audit results and membership inference attack resistance}}{47}{table.caption.37}%
+\addvspace {10\p@ }

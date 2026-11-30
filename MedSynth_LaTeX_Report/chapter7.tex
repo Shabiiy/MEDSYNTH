@@ -1,0 +1,101 @@
+\chapter{System Implementation and Testing}
+
+\section{Implementation Details}
+MedSynth was constructed following modular software engineering principles, ensuring clean separation between API service layers, deep learning routines, and client presentation components.
+
+\subsection{Backend Architecture and Directory Layout}
+The backend service is anchored in Python under the \path{backend/} directory, structured as follows:
+\begin{verbatim}
+backend/
+|-- app/
+|   |-- api/             # Modular REST routers (health, dashboard, datasets)
+|   |-- db/              # SQLite connection lifecycle & schema migrations
+|   |-- schemas/         # Pydantic data validation & serialization models
+|   |-- services/        # Domain business logic & analytical algorithms
+|   |-- config.py        # Centralized settings via pydantic-settings
+|   +-- main.py          # FastAPI application factory & CORS configuration
+|-- storage/             # Isolated local storage buckets (datasets, models)
+|-- tests/               # Automated pytest verification test suite
++-- requirements.txt     # Python dependency specifications
+\end{verbatim}
+
+\subsection{MedGAN and Autoencoder Implementation}
+The tabular generation engine implements a decoupled representation learning strategy. The autoencoder comprises an encoder network $E_\phi$ with dense layers of dimensions $[d, 128, 64, 32]$, utilizing LeakyReLU activations ($\alpha = 0.2$) and batch normalization. The symmetric decoder network $D_\psi$ reconstructs normalized feature vectors via sigmoid activations:
+\begin{equation}
+\hat{x} = \sigma(W_d h + b_d), \quad \text{where } h = \text{LeakyReLU}(W_e x + b_e).
+\end{equation}
+
+The generator network $G_\theta$ maps a 64-dimensional standard normal latent vector $z \sim \mathcal{N}(0, \mathbf{I})$ through dense layers with residual skip connections into the 32-dimensional continuous latent space $\mathcal{H}$. Generated embeddings are subsequently translated into realistic patient records by the frozen decoder: $\tilde{x} = D_\psi(G_\theta(z))$. Denormalization functions apply empirical inverse scaling, mapping continuous variables back to their natural clinical ranges (e.g., plasma glucose in $\text{mg/dL}$, systolic blood pressure in $\text{mmHg}$) and applying integer rounding where clinically appropriate (e.g., age, pregnancy count).
+
+\subsection{DP-SGD Optimization Routine}
+Differentially private training is implemented directly within the PyTorch training loop without external black-box library wrappers. Algorithm~\ref{alg:dpsgd} outlines the algorithmic execution implemented for private discriminator updates.
+
+\begin{algorithm}[H]
+\caption{DP-SGD with Analytical RDP Moments Accounting}
+\label{alg:dpsgd}
+\small
+\textbf{Input:} Training split $\mathcal{D}$, Discriminator $D_\omega$, Generator $G_\theta$, batch size $B$, clip threshold $C=0.25$, noise multiplier $\sigma=8.8681$, target budget $\varepsilon_{\text{target}}=1.5$, $\delta=10^{-5}$.\\
+\textbf{Output:} Differentially private discriminator weights $\omega^*$.
+\begin{algorithmic}[1]
+\STATE Initialize $\omega_0$ randomly; Initialize RDP accumulator $\alpha(\lambda) \gets 0$;
+\FOR{each epoch $e \in \{1, \dots, E\}$}
+    \FOR{each mini-batch $B = \{x_1, \dots, x_B\} \subset \mathcal{D}$}
+        \STATE Compute per-sample losses: $\ell_i = \mathcal{L}(D_\omega(x_i), 1) + \mathcal{L}(D_\omega(G_\theta(z_i)), 0)$;
+        \STATE Compute per-sample gradients: $g_i \gets \nabla_\omega \ell_i$;
+        \STATE Clip individual gradients: $\bar{g}_i \gets g_i / \max\left(1, \frac{\|g_i\|_2}{C}\right)$;
+        \STATE Sample Gaussian perturbation: $\xi \sim \mathcal{N}\left(0, \sigma^2 C^2 \mathbf{I}\right)$;
+        \STATE Perturb aggregate gradient: $\tilde{g} \gets \frac{1}{B} \left(\sum_{i=1}^B \bar{g}_i + \xi\right)$;
+        \STATE Update discriminator weights: $\omega \gets \omega - \eta \cdot \tilde{g}$;
+        \STATE Accumulate RDP privacy loss: $\alpha(\lambda) \gets \alpha(\lambda) + \frac{\lambda}{2 \sigma^2}$;
+        \STATE Convert RDP to $(\varepsilon, \delta)$;
+        \IF{$\varepsilon \ge \varepsilon_{\text{target}}$}
+            \STATE Terminate training loop; \textbf{return} $\omega$;
+        \ENDIF
+    \ENDFOR
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Frontend Architecture and Reactive State Management}
+The frontend Single Page Application is organized under \path{frontend/src/}, utilizing a modular component architecture:
+\begin{itemize}
+    \item \path{components/}: Reusable UI widgets including \path{MetricCard}, \path{ConnectionBadge}, \path{EmptyState}, \path{Sidebar}, and \path{TopNavbar}.
+    \item \path{layouts/}: Global \path{DashboardLayout} establishing responsive sidebar navigation and persistent status telemetry.
+    \item \path{pages/}: Functional views corresponding to system stages: \path{DatasetLaboratoryPage}, \path{ModelTrainingPage}, \path{SyntheticGenerationPage}, \path{EvaluationValidationPage}, \path{PrivacyAnalysisPage}, and \path{ReportsPage}.
+    \item \path{services/api.ts}: Type-safe API client utilizing native asynchronous \path{fetch} with strict TypeScript interfaces for request payloads and server responses.
+\end{itemize}
+
+\section{Testing Strategy and Verification}
+Quality assurance for MedSynth was conducted using a rigorous Test-Driven Development (TDD) methodology. Testing spanned unit tests for analytical routines, integration tests for API endpoints, and end-to-end workflow verification.
+
+\subsection{Automated Test Suite Structure}
+Automated verification is driven by \path{pytest}, situated in \path{backend/tests/}:
+\begin{enumerate}[label=\textbf{\arabic*.}]
+    \item \textbf{System Diagnostics and Health (\path{test_health.py}):} Validates the \path{/api/health} diagnostic endpoint, verifying reporting of Python runtime, PyTorch CPU/CUDA execution states, and filesystem write access.
+    \item \textbf{Telemetry and Dashboard Aggregation (\path{test_dashboard.py}):} Validates correct calculation of aggregate statistics, ensuring zero-division safety and graceful degradation when no datasets or models exist.
+    \item \textbf{Dataset Profiling and Ingestion (\path{test_datasets.py}):} Tests CSV parsing, UUID allocation, automated identification filtering, missing value imputation, and schema persistence.
+    \item \textbf{End-to-End Feature Integration (\path{test_new_features.py}):} Tests the full dataset lifecycle: multipart file upload, statistical inspection, median imputation of biological zeros, derived dataset creation, and cohort serialization.
+\end{enumerate}
+
+Table~\ref{tab:test_results} summarizes the test execution results across the test suite.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Automated verification test suite execution results}
+\label{tab:test_results}
+\begin{tabularx}{\textwidth}{lXcc}
+\hline
+\textbf{Test Module} & \textbf{Verified Functionality} & \textbf{Cases} & \textbf{Result} \\
+\hline
+\path{test_health.py} & Host environment health, system telemetry, version checks & 3 & \textbf{Passed} \\
+\path{test_dashboard.py} & Metrics aggregation, empty state handling, stats cache & 4 & \textbf{Passed} \\
+\path{test_datasets.py} & File upload, schema profiling, biological zero flagging & 8 & \textbf{Passed} \\
+\path{test_new_features.py} & Preprocessing pipeline, derived registry, CSV exports & 6 & \textbf{Passed} \\
+\hline
+\textbf{Total Suite} & Comprehensive backend and algorithmic validation & \textbf{21} & \textbf{100\% Passed} \\
+\hline
+\end{tabularx}
+\end{table}
+
+Every test case executed cleanly with zero failures or deprecation warnings, verifying the robustness and mathematical consistency of the underlying platform.

@@ -1,0 +1,216 @@
+\chapter{Proposed System}
+
+\section{System Overview}
+MedSynth is constructed as an end-to-end modular pipeline engineered to ingest raw, non-shareable medical seed datasets and generate privacy-guaranteed, statistically faithful synthetic cohorts. As illustrated in Figure~\ref{fig:pipeline}, the pipeline operates across five sequential stages: automated data profiling and sanitization, generative modeling, differentially private optimization, comprehensive three-dimensional evaluation, and verified cohort export.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{figures/fig4_1_pipeline.jpg}
+    \caption{Architectural pipeline of the MedSynth framework. The dashed feedback arrow indicates evaluation-driven hyperparameter refinement prior to cohort release.}
+    \label{fig:pipeline}
+\end{figure}
+
+The architecture ensures that seed patient records remain completely isolated within the local execution environment. At no point are raw patient identifiers or unperturbed gradients exposed to external networks.
+
+\section{Dataset Laboratory and Automated Profiling}
+The initial stage of the pipeline is governed by the \textbf{Dataset Laboratory} (Figure~\ref{fig:dataset_lab}), which ingests structured tabular records or medical image archives. Clinical datasets routinely contain structural identifiers and data collection anomalies that corrupt model training if not addressed systematically.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/fig4_2_dataset_lab.jpg}
+    \caption{Dataset Laboratory interface: automated data profiling, identifier detection, and missing-value distribution analysis.}
+    \label{fig:dataset_lab}
+\end{figure}
+
+Table~\ref{tab:preprocessing_steps} enumerates the automated preprocessing operations executed across tabular records and imaging archives.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Systematic data preprocessing pipeline across clinical modalities}
+\label{tab:preprocessing_steps}
+\begin{tabularx}{\textwidth}{lXX}
+\hline
+\textbf{Pipeline Step} & \textbf{Target Modality} & \textbf{Operational Objective} \\
+\hline
+Identifier Screening & Tabular EHR & Automatically flags and drops surrogate columns (e.g., \path{patient_id}, medical record numbers) to prevent memorization \\
+Biological Zero Audit & Tabular EHR & Distinguishes valid numerical zeros from encoded missing values (e.g., zero glucose, blood pressure, or insulin readings) \\
+Median Imputation & Tabular EHR & Replaces verified biological missing values with stratum-specific medians while tracking imputation masks \\
+MinMax Normalization & Tabular EHR & Scales continuous physiological features to a bounded $[0, 1]$ interval for stable autoencoder reconstruction \\
+One-Hot Encoding & Tabular EHR & Converts categorical clinical variables and discrete diagnostic codes into binary indicator representations \\
+Artifact Filtering & Radiographs & Scans image archives for corrupted files, non-standard color spaces, and scanner edge annotations \\
+Resolution Realignment & Radiographs & Resamples thoracic scans to uniform spatial dimensions ($64 \times 64$ grayscale) with bicubic interpolation \\
+Stratified Partitioning & Both Modalities & Splits dataset into 60\% training, 20\% validation, and an untouched 20\% held-out test split for utility evaluation \\
+\hline
+\end{tabularx}
+\end{table}
+
+A critical contribution of the Dataset Laboratory is the automated detection of \emph{biological zero anomalies}. In legacy clinical datasets such as the Pima Indians Diabetes repository, missing laboratory measurements were routinely encoded as numerical zeros. While a zero pregnancy count is physiologically valid, a zero blood glucose ($0\,\text{mg/dL}$), zero diastolic blood pressure ($0\,\text{mmHg}$), or zero body mass index ($0\,\text{kg/m}^2$) represents biological impossibility indicating missing observation. Standard data loaders treat these entries as genuine observations, severely skewing generative moment estimation. MedSynth profiles feature distributions, flags biological anomalies, and applies documented median imputation prior to model training.
+
+\section{Synthetic Data Generation Models}
+MedSynth integrates two specialized generative architectures tailored to tabular health records and medical imaging modalities.
+
+\subsection{Tabular Records: Autoencoder-Paired MedGAN}
+Electronic Health Records contain heterogeneous feature types characterized by non-linear correlations and extreme sparsity. MedGAN resolves this by decoupling representation learning from adversarial generation:
+\begin{enumerate}[label=\textbf{\alph*.}]
+    \item \textbf{Non-Linear Autoencoder:} An autoencoder comprising an encoder $E_\phi: \mathcal{X} \to \mathcal{H}$ and a decoder $D_\psi: \mathcal{H} \to \mathcal{X}$ is trained on preprocessed tabular vectors $x \in [0, 1]^d$. The latent bottleneck $h = E_\phi(x) \in \mathbb{R}^k$ (where $k \ll d$) projects sparse and bounded inputs into a continuous manifold. The reconstruction loss balances cross-entropy for discrete categorical codes and mean squared error for continuous vitals:
+    \begin{equation}
+    \mathcal{L}_{\text{AE}}(\phi, \psi) = \frac{1}{|B|} \sum_{x \in B} \|x - D_\psi(E_\phi(x))\|_2^2.
+    \end{equation}
+    \item \textbf{Latent Adversarial Generator:} Once the autoencoder converges, its weights are frozen. A generator $G_\theta: \mathcal{Z} \to \mathcal{H}$ transforms prior Gaussian noise $z \sim \mathcal{N}(0, \mathbf{I})$ into the latent embedding space. The discriminator $D_\omega: \mathcal{H} \to [0, 1]$ trains to distinguish authentic latent embeddings $h = E_\phi(x)$ from generated embeddings $\tilde{h} = G_\theta(z)$.
+    \item \textbf{Synthetic Record Generation:} Full synthetic patient records are generated by passing synthetic latent representations through the pre-trained decoder: $\tilde{x} = D_\psi(G_\theta(z))$.
+\end{enumerate}
+
+\subsection{Medical Imaging: Conditional ICNR PixelShuffle DCGAN}
+For thoracic radiographs, MedSynth implements a conditional deep convolutional generative adversarial network conditioned on clinical pathology labels $y \in \{\text{Normal}, \text{Pneumonia}, \text{Effusion}\}$. Standard transposed convolutions in DCGAN generators cause severe checkerboard artifacts due to uneven overlap along kernel strides. MedSynth incorporates sub-pixel convolution via PixelShuffle combined with Initialized Convolution for Nearest-Neighbor Realignment (ICNR).
+
+The generator architecture comprises dense projection, reshaping, and consecutive residual upsampling blocks using ICNR initialization. The discriminator incorporates spectral normalization across convolutional layers to enforce a 1-Lipschitz continuity constraint, stabilizing adversarial dynamics without requiring heavy gradient penalties.
+
+Table~\ref{tab:hyperparams} summarizes the final architectural hyperparameters established through iterative validation runs.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Final hyperparameter configurations for generative model architectures}
+\label{tab:hyperparams}
+\begin{tabularx}{\textwidth}{lXX}
+\hline
+\textbf{Hyperparameter} & \textbf{Tabular MedGAN Model} & \textbf{Thoracic Radiograph DCGAN} \\
+\hline
+Optimizer & AdamW ($\beta_1=0.5, \beta_2=0.999$) & AdamW ($\beta_1=0.5, \beta_2=0.999$) \\
+Base Learning Rate & $3.0 \times 10^{-4}$ with Cosine Annealing & $2.0 \times 10^{-4}$ with Linear Decay \\
+Batch Size & 64 (Pima Tabular Dataset) & 32 (Radiograph Benchmark) \\
+Latent Dimension ($\dim(z)$) & 64 & 100 \\
+Autoencoder Hidden Layers & $[128, 64, 32, 64, 128]$ & N/A \\
+Image Dimensions & N/A & $64 \times 64$ Grayscale (1 Channel) \\
+Training Duration & 80 Epochs & 18 Epochs \\
+Weight Decay & $1.0 \times 10^{-5}$ & $1.0 \times 10^{-4}$ \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Differentially Private Training (DP-SGD)}
+To provide rigorous mathematical privacy guarantees, the discriminator in MedSynth is trained using Differentially Private Stochastic Gradient Descent (DP-SGD), depicted schematically in Figure~\ref{fig:dp_training}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{figures/fig4_3_dp_training.jpg}
+    \caption{Algorithmic flow of the DP-SGD optimization step, including per-sample clipping, calibrated Gaussian perturbation, and RDP budget accumulation.}
+    \label{fig:dp_training}
+\end{figure}
+
+The training loop enforces the following mathematical routine for each micro-batch:
+\begin{enumerate}[label=\textbf{\arabic*.}]
+    \item \textbf{Per-Sample Gradient Computation:} For each individual sample $x_i$ in mini-batch $B$, the loss gradient with respect to discriminator parameters $\omega$ is computed independently: $g_i = \nabla_\omega \mathcal{L}(D(x_i), y_i)$.
+    \item \textbf{Norm Bounded Clipping:} Each gradient vector is clipped to a maximum $L_2$-norm threshold $C$:
+    \begin{equation}
+    \bar{g}_i = \frac{g_i}{\max\left(1, \frac{\|g_i\|_2}{C}\right)}.
+    \end{equation}
+    \item \textbf{Calibrated Noise Injection:} Zero-mean Gaussian noise scaled by the noise multiplier $\sigma$ is added to the aggregated batch gradient:
+    \begin{equation}
+    \tilde{g} = \frac{1}{|B|} \left( \sum_{i=1}^{|B|} \bar{g}_i + \mathcal{N}\left(0, \sigma^2 C^2 \mathbf{I}\right) \right).
+    \end{equation}
+    \item \textbf{Analytical Privacy Accounting:} Privacy expenditure is tracked after every parameter update using R\'enyi Differential Privacy (RDP). The cumulative privacy loss is converted into canonical $(\varepsilon, \delta)$ coordinates. Training terminates immediately upon consuming the assigned budget.
+\end{enumerate}
+
+Figure~\ref{fig:model_training} depicts the Model Training module during active execution with DP-SGD enabled.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/fig4_4_model_training.jpg}
+    \caption{Model Training dashboard interface: real-time loss tracking and cumulative differential privacy budget consumption monitor.}
+    \label{fig:model_training}
+\end{figure}
+
+Table~\ref{tab:dp_settings} delineates the differential privacy parameter settings deployed during empirical evaluations.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Differential privacy parameters and achieved privacy guarantees}
+\label{tab:dp_settings}
+\begin{tabularx}{\textwidth}{lX}
+\hline
+\textbf{Configuration Parameter} & \textbf{Operational Value} \\
+\hline
+Privacy Accounting Protocol & Analytical R\'enyi Differential Privacy (RDP) moments accountant \\
+Target Privacy Budget ($\varepsilon_{\text{target}}$) & 1.50 \\
+Failure Probability Threshold ($\delta$) & $1.0 \times 10^{-5}$ ($\ll 1/N$, where $N=460$ training rows) \\
+Effective Gradient Clipping Bound ($C$) & 0.25 (calibrated for micro-batch stability; base norm 1.0) \\
+Noise Multiplier ($\sigma$) & 8.8681 \\
+Achieved Privacy Expenditure ($\varepsilon_{\text{final}}$) & \textbf{1.4995} (strictly within the assigned $\le 1.50$ ceiling) \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Multi-Dimensional Evaluation and Verification Suite}
+To ensure synthesized data is clinically dependable, MedSynth integrates an automated three-dimensional evaluation harness, structured across the criteria outlined in Table~\ref{tab:eval_dimensions}.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Three-dimensional evaluation framework integrated within MedSynth}
+\label{tab:eval_dimensions}
+\begin{tabularx}{\textwidth}{lXX}
+\hline
+\textbf{Evaluation Dimension} & \textbf{Primary Question} & \textbf{Deployed Quantitative Metrics} \\
+\hline
+Statistical Fidelity & Does the generated data mirror real population distributions? & FID proxy, NN-SSIM, KS test (raw and Benjamini--Hochberg FDR), 1-Wasserstein, JSD, C2ST accuracy and AUC \\
+Downstream Utility & Can diagnostic AI models train reliably on synthetic records? & Train-on-Synthetic, Test-on-Real (TSTR), Train-on-Real, Test-on-Real (TRTR), Augmented accuracy, F1, ROC-AUC \\
+Privacy Preservation & Does the generation process prevent individual disclosure? & Distance to Closest Record (DCR), Nearest-Neighbor Distance Ratio (NNDR), exact copy audit, Membership Inference Attack (MIA) AUC \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Deployment and User Interface}
+The MedSynth platform provides a unified web-based graphical interface backed by a high-throughput REST API. The system is partitioned into interactive operational views:
+\begin{itemize}
+    \item \textbf{Research Overview (Figure~\ref{fig:overview_dash}):} Displays real-time operational telemetry, active background training jobs, storage resource utilization, and recent cohort generation tasks.
+    \item \textbf{Synthetic Generation Engine (Figure~\ref{fig:synth_gen}):} Facilitates on-demand cohort synthesis. Users configure cohort size, conditioning labels, and export formats (\path{.csv} tabular files or structured \path{.zip} image bundles).
+    \item \textbf{Clinical and Technical Reports (Figure~\ref{fig:reports_screen}):} Automatically aggregates fidelity metrics, utility benchmarks, and privacy audit logs into an interactive report with one-click export to Markdown and printable PDF formats.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/fig4_5_overview_dashboard.jpg}
+    \caption{Research Overview dashboard displaying active jobs, system status, and synthesis metrics.}
+    \label{fig:overview_dash}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/fig4_6_synthetic_generation.jpg}
+    \caption{Synthetic Generation interface for parameterized tabular and chest radiograph generation.}
+    \label{fig:synth_gen}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/fig4_7_reports_screen.jpg}
+    \caption{Clinical and Technical Reports module: automated aggregation of fidelity, utility, and privacy metrics.}
+    \label{fig:reports_screen}
+\end{figure}
+
+Table~\ref{tab:tech_stack} details the software stack underpinning the MedSynth framework.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Comprehensive technology stack and infrastructure dependencies}
+\label{tab:tech_stack}
+\begin{tabularx}{\textwidth}{lXX}
+\hline
+\textbf{Functional Layer} & \textbf{Component Technology} & \textbf{Operational Role in Framework} \\
+\hline
+Core Language & Python 3.11 / 3.14 & Core computational backend and model pipeline execution \\
+Deep Learning & PyTorch 2.15+cpu (CUDA capable)~\cite{paszke2019pytorch} & Tensor computation, neural autoencoders, and DP-SGD loops \\
+Predictive ML & scikit-learn 1.9.1 & Diagnostic utility classifier suite (RF, GB, SVM, MLP) \\
+Tabular Baseline & CTGAN 0.13.0~\cite{xu2019modeling} & Integrated comparative baseline for tabular generation \\
+Web API Service & FastAPI 0.165.0 & Asynchronous REST API, schema validation, background tasks \\
+Relational Store & SQLite3 with WAL Mode & Thread-safe persistent registry of datasets and training runs \\
+User Interface & React 19.3 / TypeScript / Tailwind CSS & Responsive dashboard interface with reactive telemetry \\
+Frontend Build & Vite 8.3.4 & Optimized modular frontend compilation and bundling \\
+Containerization & Docker Engine \& Compose~\cite{merkel2014docker} & Isolated, cross-platform containerized environment \\
+\hline
+\end{tabularx}
+\end{table}

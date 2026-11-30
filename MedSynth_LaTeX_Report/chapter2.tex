@@ -1,0 +1,94 @@
+\chapter{Literature Review}
+
+\section{Anonymisation Protocols and Their Vulnerabilities}
+The distribution of clinical data historically relied upon anonymization through identifier suppression. Under the Health Insurance Portability and Accountability Act (HIPAA) Safe Harbor framework, removing eighteen designated personal attributes---including names, social security numbers, medical record identifiers, and geographic details smaller than a state---is presumed sufficient to protect individual confidentiality. 
+
+Subsequent empirical research demonstrated that demographic quasi-identifiers possess sufficient uniqueness to defeat heuristic anonymization. In a seminal evaluation, Sweeney~\cite{sweeney2000simple} established that 87\% of individuals in the United States could be uniquely recognized by linking public voter registration files with anonymized health records using only date of birth, gender, and a five-digit postal code. Rocher et al.~\cite{rocher2019estimating} developed statistical copula models to predict re-identification probabilities, demonstrating that an individual's demographic uniqueness remains exceptionally high even when datasets are incomplete or subjected to random sampling.
+
+In medical computer vision, de-identification presents even steeper technical hurdles. Beyond text headers in Digital Imaging and Communications in Medicine (DICOM) files, pixel arrays themselves contain biometrically distinct structural patterns. Packh{\"a}user et al.~\cite{packhauser2022deep} trained Siamese neural networks on frontal chest radiographs, discovering that patient-specific anatomical landmarks---such as clavicle morphology, rib curvature, and mediastinal dimensions---permit re-identification across different acquisition dates with greater than 98\% accuracy. Consequently, redacting DICOM metadata leaves the underlying clinical image vulnerable to biometric matching against external radiographic repositories.
+
+\section{Generative Adversarial Architectures in Clinical Informatics}
+Because real medical records cannot be shared without lingering vulnerability, research has shifted toward deep generative modeling. Generative Adversarial Networks (GANs), introduced by Goodfellow et al.~\cite{goodfellow2014generative}, formulate generative modeling as a two-player game:
+\begin{equation}
+\min_G \max_D V(D, G) = \mathbb{E}_{x \sim p_{\text{data}}(x)}[\log D(x)] + \mathbb{E}_{z \sim p_z(z)}[\log (1 - D(G(z)))],
+\end{equation}
+where $G$ generates candidate instances from a latent prior distribution $p_z(z)$, and $D$ evaluates the probability that an instance originates from authentic training data $p_{\text{data}}(x)$.
+
+Early clinical adoptions yielded notable successes in data augmentation. Frid-Adar et al.~\cite{fridadar2018synthetic} deployed deep convolutional GANs (DCGANs) to generate synthetic computed tomography (CT) images of hepatic lesions, demonstrating that augmenting limited authentic cohorts improved lesion classification sensitivity from 78.6\% to 85.7\%. In cross-modality synthesis, Zhu et al.~\cite{zhu2017unpaired} developed Cycle-Consistent Adversarial Networks (CycleGAN) to learn bidirectional mappings between unpaired image domains. Wolterink et al.~\cite{wolterink2017deep} adapted CycleGAN to generate synthetic CT scans directly from magnetic resonance imaging (MRI) volumes, facilitating radiation therapy planning without dual-scanner patient exposure.
+
+Despite these advancements, standard GAN architectures struggle with tabular Electronic Health Records (EHRs). Clinical tabular datasets feature multimodal continuous distributions alongside sparse, high-cardinality discrete features (such as ICD-10 diagnosis codes and drug prescription vectors). Choi et al.~\cite{choi2017generating} resolved this limitation by proposing MedGAN. Their architecture pre-trains a convolutional or multilayer autoencoder to project discrete clinical variables into continuous latent representations. A generative adversarial network then trains directly on this smooth latent space, after which the pre-trained decoder maps synthetic embeddings back into valid discrete feature vectors. Xu et al.~\cite{xu2019modeling} introduced Conditional Tabular GAN (CTGAN), which employs mode-specific normalization to resolve multi-modal continuous columns and conditional generators to tackle categorical class imbalance.
+
+\section{Differential Privacy and Algorithmic Protections}
+While generative models prevent direct record disclosure, deep neural networks remain susceptible to memorizing individual training instances. Shokri et al.~\cite{shokri2017membership} introduced Membership Inference Attacks (MIAs), wherein an external adversary determines whether an arbitrary target record was used during model training by exploiting model confidence variances. Hayes et al.~\cite{hayes2019logan} demonstrated that generative models are equally vulnerable: an adversary can feed a target record into a trained discriminator to determine membership from high confidence outputs, or compute the reconstruction distance between the target and the generator's latent manifold.
+
+To establish mathematically provable privacy guarantees, researchers rely on $(\varepsilon, \delta)$-Differential Privacy, formulated by Dwork~\cite{dwork2006differential}. A randomized algorithm $\mathcal{M}$ provides $(\varepsilon, \delta)$-differential privacy if, for all neighboring datasets $D$ and $D'$ differing by at most one individual record, and for any set of query outcomes $\mathcal{S} \subseteq \text{Range}(\mathcal{M})$:
+\begin{equation}
+\Pr[\mathcal{M}(D) \in \mathcal{S}] \le e^\varepsilon \Pr[\mathcal{M}(D') \in \mathcal{S}] + \delta,
+\end{equation}
+where $\varepsilon$ denotes the privacy loss budget (smaller values denoting tighter bounds), and $\delta$ represents the probability of catastrophic privacy failure (typically constrained such that $\delta \ll 1/|D|$).
+
+Abadi et al.~\cite{abadi2016deep} established the algorithmic foundation for private deep learning with Differentially Private Stochastic Gradient Descent (DP-SGD). In DP-SGD, per-sample gradients $g_i(\theta)$ are bounded by a clipping threshold $C$, and calibrated Gaussian noise is injected into the mini-batch sum:
+\begin{equation}
+\tilde{g}(\theta) = \frac{1}{B} \left( \sum_{i=1}^B \frac{g_i(\theta)}{\max\left(1, \frac{\|g_i(\theta)\|_2}{C}\right)} + \mathcal{N}\left(0, \sigma^2 C^2 \mathbf{I}\right) \right),
+\end{equation}
+where $B$ is the batch size, $C$ is the clipping norm, and $\sigma$ is the noise multiplier. Cumulative privacy consumption across training iterations is computed using R\'enyi Differential Privacy (RDP) moments accountants. 
+
+Applying differential privacy to generative modeling presents unique optimization hurdles. Xie et al.~\cite{xie2018differentially} proposed DP-GAN, enforcing DP-SGD on the discriminator updates while relying on the post-processing theorem to ensure that the generator inherits identical privacy bounds without direct noise injection. Jordon et al.~\cite{jordon2019pategan} formulated PATE-GAN, which partitions private training data among an ensemble of teacher discriminators, transferring knowledge to a student discriminator via noisy majority voting. While effective, PATE-GAN requires massive training datasets to maintain sufficient teacher partitions, making it impractical for smaller institutional medical cohorts.
+
+\section{Evaluation Frameworks for Synthetic Clinical Data}
+Establishing the viability of synthetic medical cohorts requires evaluation across three distinct dimensions: statistical fidelity, downstream clinical utility, and privacy preservation~\cite{chen2021synthetic}.
+
+\subsection{Statistical Fidelity}
+For imaging data, the Fr{\'e}chet Inception Distance (FID), proposed by Heusel et al.~\cite{heusel2017gans}, measures the Wasserstein-2 distance between feature activations of real and synthetic images extracted from an Inception network:
+\begin{equation}
+\text{FID} = \|\mu_r - \mu_s\|_2^2 + \text{Tr}\left(\Sigma_r + \Sigma_s - 2(\Sigma_r \Sigma_s)^{1/2}\right),
+\end{equation}
+where $(\mu_r, \Sigma_r)$ and $(\mu_s, \Sigma_s)$ represent the mean vector and covariance matrix of real and synthetic embeddings, respectively. The Structural Similarity Index Measure (SSIM)~\cite{wang2004image} quantifies localized structural, luminance, and contrast consistency across paired image sets.
+
+For tabular records, goodness-of-fit is assessed using two-sample Kolmogorov--Smirnov (KS) tests~\cite{massey1951kolmogorov}, which evaluate whether the empirical cumulative distribution functions (CDFs) of real and synthetic columns diverge significantly. To account for multiple hypothesis testing across many clinical attributes, the Benjamini--Hochberg False Discovery Rate (FDR) correction is applied. Additional distributional metrics include the 1-Wasserstein distance, Jensen--Shannon Divergence (JSD), and Classifier Two-Sample Tests (C2ST) wherein a binary discriminator attempts to distinguish real from synthetic rows.
+
+\subsection{Downstream Clinical Utility}
+Visual similarity and marginal distribution matching do not guarantee clinical relevance. Esteban et al.~\cite{esteban2017realvalued} formalized the Train-on-Synthetic, Test-on-Real (TSTR) benchmarking protocol. Under TSTR, a predictive machine learning classifier trains exclusively on synthetic data and evaluates against an untouched test split of real patient records. Comparing TSTR performance against the Train-on-Real, Test-on-Real (TRTR) baseline yields a direct, quantifiable ratio of preserved clinical utility.
+
+\subsection{Privacy Preservation Audits}
+Empirical privacy protection is validated by calculating the Distance to Closest Record (DCR) and the Nearest-Neighbor Distance Ratio (NNDR) between synthetic points and real training points:
+\begin{equation}
+\text{DCR}(x_{\text{syn}}, D_{\text{train}}) = \min_{x_{\text{real}} \in D_{\text{train}}} \|x_{\text{syn}} - x_{\text{real}}\|_2, \quad \text{NNDR} = \frac{\text{DCR}(x_{\text{syn}}, D_{\text{train}})}{\text{DCR}(x_{\text{syn}}, D_{\text{holdout}})}.
+\end{equation}
+If synthetic records collapse onto training points ($\text{DCR} \to 0$ or $\text{NNDR} \ll 1$), the model exhibits memorization. Furthermore, black-box and white-box membership inference attack models are executed to measure empirical vulnerability.
+
+\section{Summary of Related Work}
+Table~\ref{tab:lit_summary} summarizes the primary research works surveyed and delineates their specific adaptation within the MedSynth framework.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Summary of related work and foundational adaptations in MedSynth}
+\label{tab:lit_summary}
+\begin{tabularx}{\textwidth}{lXX}
+\hline
+\textbf{Work} & \textbf{Core Methodology} & \textbf{Adaptation in MedSynth} \\
+\hline
+Goodfellow et al.~\cite{goodfellow2014generative} & Adversarial minimax game between generator and discriminator & Core optimization foundation for both tabular and image generators \\
+Choi et al.~\cite{choi2017generating} (MedGAN) & Non-linear autoencoder coupled with continuous latent GAN & Base architecture for discrete and continuous EHR tabular generation \\
+Xu et al.~\cite{xu2019modeling} (CTGAN) & Conditional generator with mode-specific variational normalization & Comparative baseline for mixed-type tabular data generation \\
+Zhu et al.~\cite{zhu2017unpaired} (CycleGAN) & Cycle-consistent loss for unpaired cross-domain image mapping & Architectural reference for cross-modality synthetic projections \\
+Abadi et al.~\cite{abadi2016deep} (DP-SGD) & Per-sample gradient clipping with Gaussian noise injection & Primary privacy-preserving training mechanism across model updates \\
+Xie et al.~\cite{xie2018differentially} (DP-GAN) & Differentially private discriminator updates with privacy transfer & Mathematical foundation for post-processing privacy bounds \\
+Shokri et al.~\cite{shokri2017membership} (MIA) & Shadow-model membership inference attack on prediction outputs & Integrated within Privacy Analysis suite to evaluate empirical leakage \\
+Heusel et al.~\cite{heusel2017gans} (FID) & Fr{\'e}chet distance across deep activation feature distributions & Standard metric for measuring synthetic radiograph fidelity \\
+Esteban et al.~\cite{esteban2017realvalued} (TSTR) & Train on synthetic data, evaluate on untouched real patient test split & Core benchmark for measuring downstream clinical utility retention \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Research Gap and Project Objective}
+Despite notable progress across individual domains of synthetic data research, significant engineering and algorithmic gaps persist:
+\begin{enumerate}[label=\textbf{\arabic*.}]
+    \item \textbf{Fragmentation of Modalities:} Existing tools generally focus exclusively on tabular data (e.g., CTGAN) or exclusively on medical computer vision. Clinical workflows routinely combine structured physiological biomarkers with diagnostic radiographs. No unified, turnkey system bridges both modalities within an integrated framework.
+    \item \textbf{Unvalidated Privacy Claims:} Many contemporary healthcare synthesis projects omit mathematical differential privacy guarantees, relying on heuristic nearest-neighbor filters. Conversely, projects implementing DP-SGD often report theoretical $\varepsilon$ budgets without measuring empirical defense against membership inference attacks.
+    \item \textbf{Neglect of Biological Domain Constraints:} Automated data profiling tools frequently treat biological anomaly encodings (such as zero-valued blood glucose or blood pressure denoting missing clinical readings) as valid physiological observations, biasing synthetic distributions.
+    \item \textbf{Accessibility and Tooling Gaps:} Open-source synthetic generation implementations typically consist of disconnected academic scripts lacking unified data profiling, persistent experiment tracking, and user-friendly interface control.
+\end{enumerate}
+
+MedSynth directly addresses these gaps by implementing a unified, containerized framework that combines tabular MedGAN and conditional DCGAN architectures with rigorous DP-SGD accounting, automated clinical anomaly profiling, and a three-dimensional evaluation harness accessible through a responsive web dashboard.

@@ -1,0 +1,135 @@
+\chapter{Design and Architecture}
+
+\section{Overall System Architecture}
+MedSynth is engineered following a multi-tier decoupled architectural pattern. This design ensures strict separation of concerns, high throughput, and modular maintainability across data processing, machine learning, and presentation layers. Figure~\ref{fig:arch_flow} illustrates the interaction across the primary tiers:
+\begin{enumerate}[label=\textbf{\arabic*.}]
+    \item \textbf{Presentation Layer (Frontend Client):} Implemented as a Single Page Application (SPA) using React 19, TypeScript, and Tailwind CSS. It communicates with backend services over asynchronous RESTful HTTP endpoints, rendering real-time training telemetry, interactive correlation heatmaps, and metric dashboards.
+    \item \textbf{Application Services Layer (Backend Gateway):} Powered by FastAPI and the Uvicorn Asynchronous Server Gateway Interface (ASGI). This layer manages request routing, payload validation using Pydantic schemas, asynchronous background task dispatching, and error handling.
+    \item \textbf{Core AI/ML Engine Layer:} Contains specialized PyTorch computational services, including the MedGAN autoencoder-generator pipeline, the conditional ICNR DCGAN, the Differentially Private Stochastic Gradient Descent (DP-SGD) optimizer, and the automated evaluation harness.
+    \item \textbf{Data Storage and Persistence Layer:} Combines a relational SQLite database operating in Write-Ahead Logging (WAL) mode with isolated local filesystem storage directories for raw datasets, model weights, and exported synthetic cohorts.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=1.1cm and 1.5cm,
+    box/.style={draw=VTUBlue, fill=blue!5, rounded corners, thick, align=center, minimum width=3.4cm, minimum height=1.0cm, font=\footnotesize\bfseries},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, VTUBlue}
+]
+    % Nodes
+    \node[box] (ui) {Presentation Layer\\(React 19 / TypeScript / Vite)};
+    \node[box, below=of ui] (api) {Application Gateway\\(FastAPI 0.165 / Pydantic)};
+    \node[box, below left=of api] (profiler) {Dataset Laboratory\\(Profiling \& Imputation)};
+    \node[box, below=of api] (ml) {Core ML Engine\\(PyTorch / DP-SGD / MedGAN)};
+    \node[box, below right=of api] (eval) {Evaluation Harness\\(Fidelity / TSTR / MIA)};
+    \node[box, below=of ml] (store) {Persistence Layer\\(SQLite WAL / File Buckets)};
+
+    % Arrows
+    \draw[arrow] (ui) -- node[right, font=\tiny] {REST / JSON} (api);
+    \draw[arrow] (api) -| (profiler);
+    \draw[arrow] (api) -- (ml);
+    \draw[arrow] (api) -| (eval);
+    \draw[arrow] (profiler) |- (store);
+    \draw[arrow] (ml) -- (store);
+    \draw[arrow] (eval) |- (store);
+\end{tikzpicture}
+\caption{Decoupled multi-tier system topology of the MedSynth framework.}
+\label{fig:arch_flow}
+\end{figure}
+
+\section{End-to-End Pipeline and Data Flow Architecture}
+The data flow within MedSynth follows an automated, unidirectional pipeline designed to ensure data integrity and prevent information leakage across validation boundaries:
+\begin{enumerate}[label=\textbf{Step \arabic*:}, leftmargin=*]
+    \item \textbf{Ingestion and Validation:} The user uploads a seed clinical dataset via the web dashboard. The API validates file integrity, assigns a universally unique identifier (UUIDv4), and registers metadata in the database.
+    \item \textbf{Automated Profiling and Sanitization:} The Dataset Laboratory inspects the column schema, drops unique patient identifier columns, identifies encoded biological missing values, computes imputation values, and persists a sanitized derived dataset.
+    \item \textbf{Stratified Splitting:} The sanitized data is partitioned into a 60\% training split, a 20\% validation split, and a 20\% held-out test split. The held-out test split is strictly isolated to prevent data snooping.
+    \item \textbf{Latent Autoencoder Pre-training:} For tabular data, the non-linear autoencoder is trained on the training split until reconstruction loss converges on the validation split. The autoencoder parameters are subsequently frozen.
+    \item \textbf{DP-SGD Generative Training:} The generator and discriminator train adversarially. Per-sample discriminator gradients are clipped at norm $C = 0.25$, injected with calibrated Gaussian noise ($\sigma = 8.8681$), and logged via the RDP accountant until reaching $\varepsilon \le 1.50$.
+    \item \textbf{Synthetic Sampling and Post-processing:} The generator produces synthetic embeddings, which pass through the pre-trained decoder to generate synthetic records. Outputs are denormalized and rounded to valid integer bounds where clinically required.
+    \item \textbf{Comprehensive Evaluation:} The evaluation engine computes statistical fidelity metrics, trains a diagnostic classifier on synthetic records to measure TSTR utility against the untouched real test set, and performs distance-based and shadow-model MIA audits.
+    \item \textbf{Cohort Packaging and Export:} Verified synthetic cohorts are serialized into downloadable formats alongside a compiled audit report.
+\end{enumerate}
+
+\section{Database Schema and Data Models}
+MedSynth utilizes an embedded SQLite relational database to track datasets, preprocessing operations, and training checkpoints. SQLite operates with foreign key constraints enabled and write-ahead logging (WAL) for concurrent read-write access.
+
+The core schema definition is formalized below:
+\begin{verbatim}
+CREATE TABLE datasets (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    storage_path TEXT NOT NULL,
+    file_size_bytes INTEGER NOT NULL,
+    row_count INTEGER NOT NULL,
+    column_count INTEGER NOT NULL,
+    columns_json TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'ready',
+    is_derived INTEGER NOT NULL DEFAULT 0,
+    parent_dataset_id TEXT,
+    preprocessing_config TEXT,
+    artifact_path TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (parent_dataset_id) REFERENCES datasets(id) 
+        ON DELETE SET NULL
+);
+
+CREATE INDEX idx_datasets_created_at ON datasets(created_at);
+CREATE INDEX idx_datasets_parent ON datasets(parent_dataset_id);
+\end{verbatim}
+
+Table~\ref{tab:db_fields} describes the functional purpose of primary relational attributes in the \path{datasets} schema.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Data dictionary for the primary \texttt{datasets} database entity}
+\label{tab:db_fields}
+\begin{tabularx}{\textwidth}{llX}
+\hline
+\textbf{Field Name} & \textbf{Data Type} & \textbf{Functional Description and Constraints} \\
+\hline
+\path{id} & \path{TEXT} & Universally Unique Identifier (UUIDv4) acting as Primary Key \\
+\path{name} & \path{TEXT} & User-defined descriptive label for the dataset instance \\
+\path{filename} & \path{TEXT} & Sanitized filesystem name of the stored CSV or ZIP archive \\
+\path{storage_path} & \path{TEXT} & Relative path pointing to the dataset file within local storage \\
+\path{file_size_bytes} & \path{INTEGER} & Physical storage footprint in bytes \\
+\path{row_count} & \path{INTEGER} & Total number of patient records (or image instances) \\
+\path{column_count} & \path{INTEGER} & Total number of extracted feature attributes \\
+\path{columns_json} & \path{TEXT} & Serialized JSON array containing column names and inferenced data types \\
+\path{status} & \path{TEXT} & Operational lifecycle state (\path{'uploading'}, \path{'ready'}, \path{'error'}) \\
+\path{is_derived} & \path{INTEGER} & Boolean flag indicating whether the dataset underwent preprocessing \\
+\path{parent_dataset_id} & \path{TEXT} & Foreign key referencing the raw source dataset for derived cohorts \\
+\path{created_at} & \path{TEXT} & ISO-8601 UTC timestamp recording dataset registration \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{API Contract and Endpoint Architecture}
+The FastAPI backend exposes modular, OpenAPI-documented RESTful endpoints. Endpoints are organized across functional routers to ensure clean interface segregation.
+
+Table~\ref{tab:api_contract} outlines the core API contract implemented across the backend service.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Core RESTful API contract specifications for the MedSynth backend}
+\label{tab:api_contract}
+\begin{tabularx}{\textwidth}{llp{3.2cm}X}
+\hline
+\textbf{HTTP Method} & \textbf{Endpoint Path} & \textbf{Request Payload} & \textbf{Response and Operational Behavior} \\
+\hline
+\path{GET} & \path{/api/health} & None & Returns system diagnostics, active Python/PyTorch versions, and CUDA availability \\
+\path{GET} & \path{/api/dashboard/stats} & None & Returns aggregate counts of datasets, synthetic samples, models, and jobs \\
+\path{GET} & \path{/api/datasets} & None & Returns serialized collection of all registered clinical datasets \\
+\path{POST} & \path{/api/datasets/upload} & Multipart Form (\path{file}) & Ingests raw CSV/ZIP, profiles initial schema, and stores dataset on disk \\
+\path{GET} & \texttt{/api/datasets/\{id\}/inspect} & Query Params & Returns numeric statistics, correlation matrix, and biological zero counts \\
+\path{POST} & \texttt{/api/datasets/\{id\}/preprocess} & Preprocessing Options & Executes median imputation, drops identifiers, and registers a derived dataset \\
+\path{POST} & \path{/api/training/start} & JSON Configuration & Spawns background thread executing DP-SGD training with designated parameters \\
+\path{GET} & \texttt{/api/training/\{id\}/status} & None & Returns epoch losses, gradient norm telemetry, and current $(\varepsilon, \delta)$ consumption \\
+\path{POST} & \path{/api/evaluation/run} & Target Model ID & Executes automated fidelity, TSTR utility, and privacy audit benchmarking \\
+\path{GET} & \path{/api/reports/export} & Report Format Type & Generates and downloads consolidated clinical evaluation audit report \\
+\hline
+\end{tabularx}
+\end{table}
